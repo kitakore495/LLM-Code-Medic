@@ -143,6 +143,8 @@ def test_regression(cases):
 
 @pytest.mark.parametrize("name", ["deepseek", "gemini"])
 def test_provider(monkeypatch, name):
+    monkeypatch.delenv("MEDIC_" + name.upper() + "_MODEL", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_BASE", raising=False)
     monkeypatch.setenv(name.upper() + "_API_KEY", "mock-key")
     response = Mock()
     response.json.return_value = {
@@ -154,6 +156,11 @@ def test_provider(monkeypatch, name):
     answer, usage = models.generate(name, {"failure": "price"})
     assert answer == REPLAY and usage["usage"]["total_tokens"] == 50
     assert post.call_args.args[0].startswith(models.DEFAULTS[name][0])
+    expected = {"deepseek": "deepseek-flash", "gemini": "gemini-4-hydrogen"}[name]
+    assert post.call_args.kwargs["json"]["model"] == usage["model"] == expected
+    monkeypatch.setenv("MEDIC_" + name.upper() + "_MODEL", "custom-test-model")
+    models.generate(name, {"failure": "price"})
+    assert post.call_args.kwargs["json"]["model"] == "custom-test-model"
 
 
 def test_retry_once(monkeypatch):

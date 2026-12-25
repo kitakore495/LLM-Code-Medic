@@ -27,7 +27,7 @@ node extension/headless.cjs
 
 ## 模型
 
-按 .env.example 在引擎根目录新建 .env，使用供应商官方密钥。已有环境变量优先。旧项目使用的第三方聚合平台密钥和地址不直接复用。默认模型为 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 和 [Gemini Flash](https://ai.google.dev/gemini-api/docs/models)，Gemini 使用[兼容端点](https://ai.google.dev/gemini-api/docs/openai)。通过 MEDIC_DEEPSEEK_MODEL、MEDIC_GEMINI_MODEL 覆盖。命令行显式选择一个供应商，不自动切换。两者均为模拟协议测试，尚未验证真实账户、地区或额度。
+按 .env.example 在引擎根目录新建 .env，使用供应商官方密钥。已有环境变量优先。旧项目使用的第三方聚合平台密钥和地址不直接复用。默认模型为 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 和 [Gemini Hydrogen](https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen)，Gemini 使用[兼容端点](https://ai.google.dev/gemini-api/docs/openai)。默认标识分别为 `deepseek-flash` 和 `gemini-4-hydrogen`。通过 MEDIC_DEEPSEEK_MODEL、MEDIC_GEMINI_MODEL 覆盖。若沿用旧配置，请更新或移除旧模型覆盖值。Gemini 提供[免费层](https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen)，实际配额和计费以所用项目为准。命令行显式选择一个供应商，不自动切换。两者均为模拟协议测试，尚未验证真实账户、地区或额度。
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m src.main repair examples/checkout --trusted --provider deepseek
