@@ -5,9 +5,9 @@ import * as vscode from "vscode";
 export interface Change {
     path: string; before: string; after: string; text: string; warnings: string[];
 }
-export interface Check { cases: Record<string, string>; }
+export interface Check { snapshot?:string; cases: Record<string, string>; }
 export interface Result {
-    status: string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
+    status: string; snapshot?:string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
     index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {

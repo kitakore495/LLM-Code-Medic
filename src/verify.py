@@ -10,6 +10,10 @@ from time import monotonic
 from xml.etree import ElementTree
 
 
+def snapshot_id(files):
+    return sha256(repr(sorted(files.items())).encode()).hexdigest()
+
+
 def run_tests(files, timeout=30):
     with tempfile.TemporaryDirectory(prefix="medic-") as tmp:
         base = Path(tmp)
@@ -78,7 +82,7 @@ def run_tests(files, timeout=30):
             result["error"] = "invalid_report"
         if not result["cases"]:
             result["error"] = "no_tests"
-        result["snapshot"] = sha256(repr(sorted(files.items())).encode()).hexdigest()
+        result["snapshot"] = snapshot_id(files)
         return result
 
 

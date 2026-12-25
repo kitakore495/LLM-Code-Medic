@@ -9,11 +9,13 @@ from dotenv import load_dotenv
 
 from .engine import diagnose, repair
 from .suggest import suggest
+from .verify import snapshot_id
+from .workspace import snapshot
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["diagnose", "repair", "suggest"])
+    parser.add_argument("action", choices=["diagnose", "repair", "suggest", "snapshot"])
     parser.add_argument("root", type=Path, nargs="?")
     parser.add_argument("--send-description", action="store_true")
     parser.add_argument("--error", default="")
@@ -67,6 +69,9 @@ def main():
             return 0
         if args.root is None:
             raise ValueError("需要项目目录")
+        if args.action == "snapshot":
+            print(json.dumps({"status": "SNAPSHOT", "snapshot": snapshot_id(snapshot(args.root))}))
+            return 0
         if args.action == "diagnose":
             data = diagnose(args.root, error, args.variant, args.focus, args.budget)
         else:

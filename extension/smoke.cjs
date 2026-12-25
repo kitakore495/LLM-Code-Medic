@@ -18,7 +18,7 @@ exports.run = async function() {
     const ctx={extensionPath:__dirname,subscriptions:[]};
     let source="replay-feedback";
     let confirm="放弃", errors=[], interfere=false;
-    let asked=false;
+    let asked=false, changeTest=false;
     const view=register(ctx,{
         showInputBox:async opts=>opts.value===""?"delivery fee":"threshold",
         showQuickPick:async opts=>opts.includes("replay")?source:"gemini",
@@ -27,6 +27,9 @@ exports.run = async function() {
             return "继续";
         },
         showInformationMessage:async(message,...actions)=>{
+            if(changeTest && actions.length){
+                fs.appendFileSync(path.join(root,"tests","test_delivery.py"),"\n# external edit\n");
+            }
             if(interfere && actions.length){
                 const edit=new vscode.WorkspaceEdit();
                 edit.insert(items[1],new vscode.Position(0,0),"# local edit\n");
@@ -90,6 +93,13 @@ exports.run = async function() {
             const doc=await vscode.workspace.openTextDocument(uri);
             if(doc.isDirty) assert.ok(await doc.save());
         }
+        changeTest=true;
+        await command("fix");
+        assert.equal(errors.length,1);
+        assert.match(errors.pop(),/测试已改变/);
+        assert.deepEqual(await read(),originals);
+        console.log("MEDIC_STALE_TEST_OK");
+        changeTest=false;
         interfere=true;
         await command("fix");
         assert.equal(errors.length,1);

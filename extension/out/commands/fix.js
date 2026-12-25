@@ -247,6 +247,13 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         const confirm = await dialogs.showInformationMessage("请检查所有 Diff，确认后写入 " + items.length + " 个文件", "应用全部", "放弃");
         if (confirm === "应用全部") {
+            const current = await (0, medicClient_1.run)(ctx, ["snapshot", root], "");
+            if (!result.baseline?.snapshot || result.baseline.snapshot !== current.snapshot) {
+                throw new Error("工作区代码或测试已改变，请重新验证");
+            }
+            if (vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri) === folder)) {
+                throw new Error("文件已改变，请保存后重新验证");
+            }
             for (const item of items) {
                 if (hash(await (0, promises_1.readFile)(item.doc.uri.fsPath, "utf8")) !== item.change.before) {
                     throw new Error("磁盘内容已改变，停止应用");
