@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 import pytest
@@ -12,12 +11,6 @@ from src.workspace import apply_edits, snapshot
 
 ROOT = Path(__file__).resolve().parents[2] / "examples/checkout"
 REPLAY = json.loads((ROOT / "replay.json").read_text())
-
-
-@pytest.fixture
-def scratch():
-    with TemporaryDirectory(prefix="medic-unit-") as directory:
-        yield Path(directory)
 
 
 def test_diagnose_is_read_only(monkeypatch):

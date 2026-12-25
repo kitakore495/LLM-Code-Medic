@@ -1,6 +1,6 @@
-# LLM Code Medic · V6.5 开发版
+# LLM Code Medic · V6.6 开发版
 
-适用于可信 Python 项目的 VS Code 编程助手，支持选区问答、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
+适用于可信 Python 项目的 VS Code 编程助手，支持跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
 [VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
 
@@ -30,6 +30,15 @@ node extension/headless.cjs
 配置好下方模型后，打开 extension 文件夹按 F5。在启动的示例中，选中 shop/rates.py 里的 delivery_fee 函数，右键选择「Code Medic: 解释选中代码」。在活动栏的 Code Medic 侧栏中检查选区，选择 DeepSeek 或 Gemini，输入问题并确认发送。可以追问“订单金额正好为 100 时会发生什么？”。聊天只输出文本，不执行或写入代码。
 
 问答使用在线接口，可能产生费用。不会自动检索项目。发送前可查看问题、选区和实际附带的历史内容。若需避免将之前的代码再次发送，请先点击「新对话」。请勿上传敏感内容。网络不可用时仍可使用资源管理器中的只读诊断与离线补丁回放。
+
+### 跨文件问答
+
+1. 在示例工作区的聊天侧栏输入“金额为 100 时，报价和收据会怎样？请说明调用链并引用源码”。在本地检索词栏输入 quote delivery_fee receipt。检索词留空时会使用问题本身。
+2. 点击「检索仓库」。本地进程只分析已保存的 Python 快照，不运行项目，也不调用模型。展开片段检查相对路径、行区间、匹配线索和正文。可以移除不需要的测试或同名实现。
+3. 若只关心报价，可在 shop/quote.py 片段下点击「只留依赖链」。该操作仅在当前片段中保留入口文件和可见的静态导入目标，会排除独立的收据逻辑。再次检索可重置。
+4. 确认后，模型收到问题、选中的片段和确认框列出的其他上下文。点击回答下方的来源按钮可跳回相应行。引用只表示回答提到该来源，不能保证解释正确。若引用文件已修改，请保存并重新检索。
+
+仓库片段只附在本轮请求。历史回答可能引用或复述代码，开始无历史的会话请使用「新对话」。检索以关键词为主，中文问题遇到英文源码时建议单独填写标识符。不会自动翻译或向服务商发送本地检索词字段。
 
 ## 从报错跳到相关代码
 
@@ -102,6 +111,7 @@ GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体�
 |src/retrieval.py|标识符检索、显式导入绑定、图传播和多窗口片段|
 |src/engine.py|诊断与修复分流、反馈上限、累计 Diff 与状态|
 |src/verify.py|独立副本、子进程、JUnit XML 节点对比|
+|extension/src/sources.ts、src/diagnose_worker.py|本地预览、导入链筛选、引用与内容摘要检查|
 |extension/src/chat.ts、src/chat.py|内存会话、已确认选区与只读流式问答|
 |src/models.py|官方端点和调用用量|
 |src/main.py、server/app.py、extension/|CLI、本机 API 与编辑器|
@@ -163,3 +173,9 @@ python -m eval.feedback generate --folder runs/study --allow-api
 python -m eval.feedback score --folder runs/study --reviewed
 python -m eval.feedback combine --folder runs/study --reviewed
 ~~~
+
+### 跨文件问答对照
+
+激活虚拟环境后运行 python -m eval.qa，离线查看两个固定合成项目的请求摘要、编号和相对文件名。添加 --allow-api 会分别发送入口文件和跨文件上下文，默认每家四次请求。添加 --linked 改为只运行附带导入关系的组，每家两次。可加 --provider deepseek 或 --provider gemini 限制供应商。联网命令可能计费，只发送 eval/qa.py 内置的合成示例。
+
+评分字段 all_required_cited 检查每个必要文件是否都有独立的方括号编号，all_required_linkable 还识别单独的 S1 和并列编号。两者均不判断结论真伪。需另行核对发票金额是否为 112、路由结果是否为 cedar。仅给出入口时，缺失被调函数实现，说明信息不足是合理行为。

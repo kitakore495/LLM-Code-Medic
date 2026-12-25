@@ -24,14 +24,14 @@ def test_explicit_preview_only():
 
 
 @pytest.mark.parametrize("limit", [1, 80, 800, 6000])
-def test_budget_integrity_and_order(tmp_path, limit):
+def test_budget_integrity_and_order(scratch, limit):
     for i in range(12):
         text = "".join(
             f"def postage_{j}():\r\n    return {j}\r\n" + "# filler\r\n" * 40 for j in range(10)
         )
-        (tmp_path / f"postage{i}.py").write_bytes(text.encode())
-    result = chat_context(tmp_path, "postage", limit)
-    files = snapshot(tmp_path)
+        (scratch / f"postage{i}.py").write_bytes(text.encode())
+    result = chat_context(scratch, "postage", limit)
+    files = snapshot(scratch)
     sources = result["sources"]
     assert len(sources) <= 12
     assert sum(len(s["text"]) for s in sources) == result["code_chars"] <= limit
@@ -44,13 +44,13 @@ def test_budget_integrity_and_order(tmp_path, limit):
     assert len({s["path"] for s in sources[: len(seen)]}) == len(seen)
 
 
-def test_no_match_does_not_attach_focus_or_secret(tmp_path):
-    (tmp_path / "a.py").write_text("password='sample-only'\ndef postage(): pass")
-    (tmp_path / "b.py").write_text("def estimate(): pass")
+def test_no_match_does_not_attach_focus_or_secret(scratch):
+    (scratch / "a.py").write_text("password='sample-only'\ndef postage(): pass")
+    (scratch / "b.py").write_text("def estimate(): pass")
     result = handle(
         json.dumps(
             {
-                "root": str(tmp_path),
+                "root": str(scratch),
                 "error": "postage",
                 "focus": "b.py",
                 "variant": "context",
@@ -63,12 +63,12 @@ def test_no_match_does_not_attach_focus_or_secret(tmp_path):
     assert not result["sources"]
 
 
-def test_changes_invalidate_cached_source(tmp_path):
-    p = tmp_path / "rates.py"
+def test_changes_invalidate_cached_source(scratch):
+    p = scratch / "rates.py"
     p.write_text("def postage(): return 10")
-    a = chat_context(tmp_path, "postage", 500)
+    a = chat_context(scratch, "postage", 500)
     p.write_text("def postage(): return 20")
-    b = chat_context(tmp_path, "postage", 500)
+    b = chat_context(scratch, "postage", 500)
     assert b["index"]["reparsed"] == 1
     assert a["sources"][0]["sha"] != b["sources"][0]["sha"]
     assert "return 20" in b["sources"][0]["text"]
