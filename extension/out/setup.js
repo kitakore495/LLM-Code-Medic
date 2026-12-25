@@ -44,7 +44,7 @@ const node_child_process_1 = require("node:child_process");
 const node_fs_1 = require("node:fs");
 const node_os_1 = require("node:os");
 const path = __importStar(require("node:path"));
-exports.version = "7.1";
+exports.version = "7.2";
 exports.binding = path.join((0, node_os_1.homedir)(), ".llm-code-medic", "engine.json");
 exports.setupHint = "请在可信的 Code Medic v" + exports.version + " 根目录使用 .venv 中的 Python 运行 -m src.doctor --bind";
 function resolveEngine(raw) {

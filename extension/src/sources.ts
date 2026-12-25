@@ -2,9 +2,9 @@ import * as vscode from "vscode";
 import * as path from "node:path";
 import {readFile, realpath} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {ChangedRange, DiagnosticWorker, Excerpt} from "./medicClient";
+import {ChangedRange, DiagnosticWorker, Entry, Excerpt} from "./medicClient";
 
-export type Follow = {root:string; refs:ChangedRange[]};
+export type Follow = {root:string; refs:ChangedRange[];entry?:Entry};
 
 export function changedRange(path:string,sha:string,before:string,after:string):ChangedRange{
     const split=(s:string)=>s.split(/(?<=\n)/);
@@ -23,7 +23,22 @@ export function describe(s:Citation){
     return {id:s.id,label:"["+s.id+"] "+s.path+" · L"+s.start+"–"+s.end};
 }
 
+function callees(s:Source,sources:Source[]){
+    return (s.calls??[]).flatMap(call=>{
+        const target=sources.find(t=>t.path===call.path && t.symbols?.some(sym=>sym.line===call.line));
+        return target?[{id:target.id,at:call.at}]:[];
+    });
+}
+
+function constants(s:Source,sources:Source[]){
+    return sources.filter(t=>t.path===s.path && s.reads?.includes(t.start) && !t.symbols?.length);
+}
+
 export function dependencies(s:Source,sources:Source[]){
+    if(s.calls){
+        return callees(s,sources).map(c=>" · L"+c.at+" 调用 ["+c.id+"]").join("")+
+            constants(s,sources).map(t=>" · 读取 ["+t.id+"]").join("");
+    }
     const ids=s.imports.map(p=>sources.find(x=>x.path===p)?.id).filter(Boolean);
     return ids.length?" · imports "+ids.map(id=>"["+id+"]").join(", "):"";
 }
@@ -33,6 +48,14 @@ export function dependencies(s:Source,sources:Source[]){
 export function reachable(sources:Source[],id:string){
     const seed=sources.find(s=>s.id===id);
     if(!seed){return sources;}
+    if(seed.calls){
+        const ids=new Set([seed.id]);
+        for(const current of ids){
+            const s=sources.find(t=>t.id===current);
+            if(s){for(const c of [...callees(s,sources),...constants(s,sources)]){ids.add(c.id);}}
+        }
+        return sources.filter(t=>ids.has(t.id));
+    }
     const paths=new Set([seed.path]);
     for(const path of paths){
         for(const source of sources){
@@ -85,10 +108,11 @@ export class SourceSearch {
     private worker:DiagnosticWorker;
     private serial=0;
     choices:string[]=[];
+    limited=false;
     constructor(ctx:vscode.ExtensionContext){this.worker=new DiagnosticWorker(ctx);}
     dispose(){this.worker.dispose();}
     async lookup(query:string,signal:AbortSignal,follow?:Follow):Promise<Source[]>{
-        this.choices=[];
+        this.choices=[];this.limited=false;
         if(!vscode.workspace.isTrusted){throw new Error("请先信任工作区");}
         const folders=vscode.workspace.workspaceFolders?.filter(f=>f.uri.scheme==="file")??[];
         if(!folders.length){throw new Error("请打开本地 Python 工作区");}
@@ -101,9 +125,9 @@ export class SourceSearch {
         const stop=()=>this.worker.dispose();
         signal.addEventListener("abort",stop,{once:true});
         try{
-            const result=await this.worker.query(root.uri.fsPath,"",query,budget,follow?"follow":"context",follow?.refs);
+            const result=await this.worker.query(root.uri.fsPath,"",query,budget,follow?.entry?"trace":follow?"follow":"context",follow?.refs,follow?.entry);
             if(result.status==="ERROR"){throw new Error(result.reason||"检索失败");}
-            if(!signal.aborted){this.choices=result.index?.choices??[];}
+            if(!signal.aborted){this.choices=result.index?.choices??[];this.limited=!!result.limited;}
             return (result.sources??[]).map(item=>({...item,root:root.uri.fsPath,id:"S"+(++this.serial)}));
         }finally{signal.removeEventListener("abort",stop);}
     }

@@ -63,7 +63,20 @@ function changedRange(path, sha, before, after) {
 function describe(s) {
     return { id: s.id, label: "[" + s.id + "] " + s.path + " · L" + s.start + "–" + s.end };
 }
+function callees(s, sources) {
+    return (s.calls ?? []).flatMap(call => {
+        const target = sources.find(t => t.path === call.path && t.symbols?.some(sym => sym.line === call.line));
+        return target ? [{ id: target.id, at: call.at }] : [];
+    });
+}
+function constants(s, sources) {
+    return sources.filter(t => t.path === s.path && s.reads?.includes(t.start) && !t.symbols?.length);
+}
 function dependencies(s, sources) {
+    if (s.calls) {
+        return callees(s, sources).map(c => " · L" + c.at + " 调用 [" + c.id + "]").join("") +
+            constants(s, sources).map(t => " · 读取 [" + t.id + "]").join("");
+    }
     const ids = s.imports.map(p => sources.find(x => x.path === p)?.id).filter(Boolean);
     return ids.length ? " · imports " + ids.map(id => "[" + id + "]").join(", ") : "";
 }
@@ -73,6 +86,18 @@ function reachable(sources, id) {
     const seed = sources.find(s => s.id === id);
     if (!seed) {
         return sources;
+    }
+    if (seed.calls) {
+        const ids = new Set([seed.id]);
+        for (const current of ids) {
+            const s = sources.find(t => t.id === current);
+            if (s) {
+                for (const c of [...callees(s, sources), ...constants(s, sources)]) {
+                    ids.add(c.id);
+                }
+            }
+        }
+        return sources.filter(t => ids.has(t.id));
     }
     const paths = new Set([seed.path]);
     for (const path of paths) {
@@ -126,10 +151,12 @@ class SourceSearch {
     worker;
     serial = 0;
     choices = [];
+    limited = false;
     constructor(ctx) { this.worker = new medicClient_1.DiagnosticWorker(ctx); }
     dispose() { this.worker.dispose(); }
     async lookup(query, signal, follow) {
         this.choices = [];
+        this.limited = false;
         if (!vscode.workspace.isTrusted) {
             throw new Error("请先信任工作区");
         }
@@ -148,12 +175,13 @@ class SourceSearch {
         const stop = () => this.worker.dispose();
         signal.addEventListener("abort", stop, { once: true });
         try {
-            const result = await this.worker.query(root.uri.fsPath, "", query, budget, follow ? "follow" : "context", follow?.refs);
+            const result = await this.worker.query(root.uri.fsPath, "", query, budget, follow?.entry ? "trace" : follow ? "follow" : "context", follow?.refs, follow?.entry);
             if (result.status === "ERROR") {
                 throw new Error(result.reason || "检索失败");
             }
             if (!signal.aborted) {
                 this.choices = result.index?.choices ?? [];
+                this.limited = !!result.limited;
             }
             return (result.sources ?? []).map(item => ({ ...item, root: root.uri.fsPath, id: "S" + (++this.serial) }));
         }

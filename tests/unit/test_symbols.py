@@ -20,7 +20,7 @@ def test_same_name_disambiguation_and_no_sensitive_choices():
     assert all(not s["symbols"] for s in result["sources"])
     picked = search(files, "解释new.rates.fee的行为")
     assert picked["sources"][0]["path"] == "new/rates.py"
-    assert picked["sources"][0]["symbols"] == [{"name": "fee", "complete": True}]
+    assert picked["sources"][0]["symbols"] == [{"name": "fee", "complete": True, "line": 1}]
     assert "choices" not in picked["index"]
     assert all(s["path"] != "hidden.py" for s in picked["sources"])
 
@@ -61,7 +61,7 @@ def test_decorated_async_nested_and_overlap(limit):
 def test_large_function_shows_partial():
     files = {"logic.py": "def calculate_total():\n" + "    count = 7\n" * 200}
     result = search(files, "calculate_total", 256)
-    assert result["sources"][0]["symbols"] == [{"name": "calculate_total", "complete": False}]
+    assert result["sources"][0]["symbols"] == [{"name": "calculate_total", "complete": False, "line": 1}]
 
 
 def test_diagnosis_and_no_symbol_fallback_unchanged():

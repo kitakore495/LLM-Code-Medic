@@ -64,6 +64,14 @@ function preview(sources,choices=[]){
         const reason=document.createElement("small");
         reason.textContent=s.match;
         item.append(heading,reason,code,action("定位","open",s.id),action("只留依赖链","chain",s.id),action("移除","drop",s.id));
+        for(const sym of s.symbols??[]){
+            if(sym.name.includes(".")){continue;}
+            const trace=document.createElement("button");
+            trace.textContent="追踪调用 · "+sym.name;
+            trace.title="重新读取工作区，用入口和被调用函数替换当前片段。仅在本地执行。";
+            trace.onclick=()=>send("trace",{id:s.id,line:sym.line});
+            item.append(trace);
+        }
         list.append(item);
     }
     section.append(list);

@@ -207,8 +207,10 @@ class Chat {
         this.render();
     }
     async retrieve(text, follow) {
-        this.sources = [];
-        this.search.choices = [];
+        if (!follow?.entry) {
+            this.sources = [];
+            this.search.choices = [];
+        }
         this.draft = text;
         const q = this.keywords.trim() || text.trim();
         if (!q && !follow) {
@@ -226,8 +228,16 @@ class Chat {
             if (controller.signal.aborted) {
                 return;
             }
+            if (follow?.entry && !found.length) {
+                this.note = "无法追踪，请重新检索";
+                return;
+            }
             this.sources = found;
             this.removed = false;
+            if (follow?.entry) {
+                this.note = "静态追踪至多两层，共 " + found.length + " 个片段。" + (this.search.limited ? "已达预算或数量上限。" : "") + "请核对后发送。";
+                return;
+            }
             this.note = found.length ? (follow ? "已从磁盘读取上次改动附近的代码，请检查片段" : "已附加本轮片段，请检查后发送") : "没有匹配的片段，请补充源码关键词";
         }
         catch (e) {
@@ -336,6 +346,14 @@ class Chat {
         if (m.type === "lookup" && typeof m.text === "string" && m.text.length <= 3000) {
             return this.retrieve(m.text);
         }
+        if (m.type === "trace") {
+            const s = this.sources.find(item => item.id === m.id);
+            const symbol = s?.symbols?.find(sym => sym.line === m.line && !sym.name.includes("."));
+            if (s && symbol) {
+                return this.retrieve(this.draft, { root: s.root, refs: [], entry: { path: s.path, sha: s.sha, line: symbol.line } });
+            }
+            return;
+        }
         if (m.type === "resolve" && this.search.choices.includes(m.id)) {
             this.keywords = m.id;
             return this.retrieve(this.draft);
@@ -353,7 +371,7 @@ class Chat {
         }
         if (m.type === "chain") {
             this.sources = (0, sources_1.reachable)(this.sources, m.id);
-            this.note = "已保留当前文件和片段中可见的导入链，重新检索可恢复全部结果";
+            this.note = "已保留当前片段及可达依赖，重新检索可恢复全部结果";
             this.render();
             return;
         }

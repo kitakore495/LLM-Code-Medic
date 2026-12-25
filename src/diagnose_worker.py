@@ -4,6 +4,7 @@ import json
 import sys
 from pathlib import Path
 
+from .calltrace import trace
 from .engine import diagnose, locate
 from .workspace import SECRET, digest, editable, snapshot
 
@@ -32,6 +33,7 @@ def preview(files, query, budget, *, exact):
             symbols = [
                 {
                     "name": s["name"],
+                    "line": s["line"],
                     "complete": block["start"] <= s["start"] and block["end"] >= s["end"],
                 }
                 for s in row.get("symbols", ())
@@ -145,6 +147,8 @@ def handle(line):
         if not isinstance(error, str) or not isinstance(focus, str) or type(budget) is not int:
             raise TypeError("Invalid request type")
         variant = query.get("variant", "focused")
+        if variant == "trace":
+            return trace(snapshot(root), query["entry"], budget)
         if variant == "follow":
             return follow_context(root, query["refs"], budget)
         if variant == "context":

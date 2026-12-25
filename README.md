@@ -1,4 +1,4 @@
-# LLM Code Medic · V7.1
+# LLM Code Medic · V7.2
 
 适用于可信 Python 项目的 VS Code 编程助手，支持 Python 行内补全、自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
@@ -191,6 +191,12 @@ python -m eval.feedback combine --folder runs/study --reviewed
 需要新代码时运行「Code Medic: 请求一次在线行内补全」。选择模型并确认片段后才会请求一次。建议以灰字显示，检查后按 Tab 接受或 Esc 取消。补全不会自动执行测试，适合小范围输入。涉及多个文件或需要回归检查时请使用「生成修改」。
 
 编译扩展后运行 node eval/inline.cjs 或 node eval/inline.cjs --tests，对 src 和 tests/unit 下的 Python 文件分别做行尾遮盖测试。保留 4、8、12 个非缩进前缀字符，隐藏同一行余下内容，允许读取周边完整行。每档单独统计可评估行数 targets、未筛选提示数 suggested、仅距离和上下文排序的完整命中数 nearestExact 与 contextExact，以及筛选后提示数 automatic 和完整命中数 automaticExact。各档可能重复采样同一行。完整命中率反映原行复现能力，无法衡量用户采纳率。
+
+## 追踪跨文件调用
+
+只知道入口函数时，可以先检索其名称，展开片段，再点「追踪调用」。例如在 examples/checkout 中检索 quote，可以一起查看订单总价和 delivery_fee 的运费规则。追踪在本机静态读取 Python 代码，不导入目标模块，不执行项目。确认发送前可以移除无关片段。
+
+在项目根目录运行 python -m eval.calltrace，可对同一份源码快照和相同预算比较普通检索与追踪。脚本使用 8 条人工选定的调用路径，检查一个片段是否完整覆盖各目标函数，以及是否找齐整条路径。追踪使用已选入口，普通检索使用限定名。该实验仅衡量入口明确时的上下文覆盖，不代表实际执行顺序或回答准确率。
 
 ## 按函数名查实现
 

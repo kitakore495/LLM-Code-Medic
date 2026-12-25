@@ -5,11 +5,11 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.1.0");
+    assert.equal(extension?.packageJSON.version,"7.2.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.1","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.2","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -23,6 +23,12 @@ exports.run=async()=>{
         const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");
         assert.ok(result.sources.some(r=>r.path==="shop/receipt.py"));
         assert.ok(result.sources.some(r=>r.symbols?.some(s=>s.name==="shipping_fee" && s.complete)));
+        const entry=result.sources.find(r=>r.symbols?.some(s=>s.name==="shipping_label"));
+        const line=entry.symbols.find(s=>s.name==="shipping_label").line;
+        const traced=await worker.query(root,"","",6000,"trace",[],{path:entry.path,sha:entry.sha,line});
+        assert.deepEqual(traced.sources.map(s=>s.path),["shop/receipt.py","shop/fees.py"]);
+        assert.equal(traced.sources[0].calls[0].line,traced.sources[1].symbols[0].line);
+        console.log("MEDIC_TRACE_INSTALLED_OK: label to fee");
         console.log("MEDIC_AST_OK: complete definition from installed engine");
         await vscode.commands.executeCommand("medic.chat.focus");
         console.log("MEDIC_INSTALLED_OK: production activation, binding, health, worker, sidebar");
