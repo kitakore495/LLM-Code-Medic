@@ -133,5 +133,9 @@ smoke.run().then(async()=>{
     assert.match(usageLabel({known:120,missing:0,limit:100,over:true}),/超出软预算 20/);
     assert.doesNotMatch(usageLabel({known:90,missing:1,limit:100,over:null}),/剩余/);
     console.log("MEDIC_METER_OK");
+    const {priceLabel,costLabel}=require("./out/medicClient");
+    assert.match(priceLabel(null),/价格未知/);
+    assert.match(costLabel({currency:"CNY",range:["0.00000010","0.00000020"],cache_unknown:true}),/0\.0000001–0\.0000002/);
+    console.log("MEDIC_PRICE_COMMAND_OK");
     console.log("HEADLESS_OK",diffs,"diffs");
 }).catch(err=>{console.error(err);process.exitCode=1;});

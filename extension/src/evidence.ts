@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
-import {Result} from "./medicClient";
+import {Result,costLabel} from "./medicClient";
 
 type Branch = {item: vscode.TreeItem; children: Branch[]};
 
@@ -47,6 +47,7 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
         rows.push(status);
         if(result.meter){
             const m=result.meter;
+            rows.push(branch("费用参考","info",costLabel(result.cost)));
             rows.push(branch("修复用量",m.over||m.missing?"warning":"dashboard",usageLabel(m)));
         }
         if(result.reason) {rows.push(branch(result.reason,"info"));}

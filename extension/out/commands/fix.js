@@ -336,6 +336,8 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const available = q.remaining == null ? "未设置任务上限" : "任务剩余 " + q.remaining;
             const detail = [
                 (0, medicClient_1.forecastLabel)(q.forecast),
+                (0, medicClient_1.priceLabel)(q.price),
+                q.price ? q.price.as_of + " 官方标准文本价 · " + (q.price.currency === "USD" ? "免费层额度内免收，以上为付费层参考，账户额度未知" : "空闲至高峰两个时段") : "",
                 "约 " + q.input + " 输入 Token · 余量 " + q.margin + " · 输出上限 " + q.output_limit + " · 本轮预留 " + q.reserved,
                 "代码与位置 " + parts.files + " · 故障 " + parts.failure + " · 系统 " + parts.system + " · 反馈 " + (parts.feedback ?? 0),
                 available + (q.round > 1 ? " · 上轮实际 " + (q.spent ?? "未知") : ""),
@@ -357,6 +359,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         output.appendLine(result.status + " " + (result.reason ?? ""));
         if (result.meter) {
             output.appendLine((0, evidence_1.usageLabel)(result.meter));
+            output.appendLine((0, medicClient_1.costLabel)(result.cost));
         }
         for (const row of result.ranking ?? []) {
             const block = result.evidence?.find(b => b.path === row.path);
@@ -370,6 +373,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         for (const a of result.attempts ?? []) {
             const model = a.served || a.model || a.estimate?.model || a.provider;
+            if (a.estimate?.price) {
+                output.appendLine((0, medicClient_1.priceLabel)(a.estimate.price) + " · " + a.estimate.price.source);
+            }
             if (a.estimate?.forecast) {
                 output.appendLine((0, medicClient_1.forecastLabel)(a.estimate.forecast));
             }

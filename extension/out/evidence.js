@@ -37,6 +37,7 @@ exports.EvidenceView = void 0;
 exports.usageLabel = usageLabel;
 const vscode = __importStar(require("vscode"));
 const path = __importStar(require("node:path"));
+const medicClient_1 = require("./medicClient");
 function branch(title, icon, detail = "", children = []) {
     const item = new vscode.TreeItem(title, children.length ?
         vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
@@ -77,6 +78,7 @@ class EvidenceView {
         rows.push(status);
         if (result.meter) {
             const m = result.meter;
+            rows.push(branch("费用参考", "info", (0, medicClient_1.costLabel)(result.cost)));
             rows.push(branch("修复用量", m.over || m.missing ? "warning" : "dashboard", usageLabel(m)));
         }
         if (result.reason) {

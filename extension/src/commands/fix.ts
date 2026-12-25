@@ -5,7 +5,7 @@ import * as path from "node:path";
 import {EvidenceView, usageLabel} from "../evidence";
 import {changedRange,checkSource,Follow,Source,describe} from "../sources";
 import {providers,runtime} from "../setup";
-import {run, forecastLabel, Change, Check, DiagnosticWorker,Result} from "../medicClient";
+import {run, forecastLabel, priceLabel, costLabel, Change, Check, DiagnosticWorker,Result} from "../medicClient";
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const full = (doc: vscode.TextDocument) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
@@ -242,6 +242,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 const available=q.remaining==null?"未设置任务上限":"任务剩余 "+q.remaining;
                 const detail=[
                     forecastLabel(q.forecast),
+                    priceLabel(q.price),
+                    q.price?q.price.as_of+" 官方标准文本价 · "+(q.price.currency==="USD"?"免费层额度内免收，以上为付费层参考，账户额度未知":"空闲至高峰两个时段"):"",
                     "约 "+q.input+" 输入 Token · 余量 "+q.margin+" · 输出上限 "+q.output_limit+" · 本轮预留 "+q.reserved,
                     "代码与位置 "+parts.files+" · 故障 "+parts.failure+" · 系统 "+parts.system+" · 反馈 "+(parts.feedback??0),
                     available+(q.round>1?" · 上轮实际 "+(q.spent??"未知"):""),
@@ -261,7 +263,10 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         }
         output.clear();
         output.appendLine(result.status+" "+(result.reason??""));
-        if(result.meter){output.appendLine(usageLabel(result.meter));}
+        if(result.meter){
+            output.appendLine(usageLabel(result.meter));
+            output.appendLine(costLabel(result.cost));
+        }
         for(const row of result.ranking??[]) {
             const block=result.evidence?.find(b=>b.path===row.path);
             output.appendLine(row.score+"  "+path.join(root,row.path)+":"+(row.line??block?.start??1)+"  "+(row.definition?"定义命中 ":"")+row.reason);
@@ -272,6 +277,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         }
         for(const a of result.attempts??[]) {
             const model = a.served || a.model || a.estimate?.model || a.provider;
+            if(a.estimate?.price){output.appendLine(priceLabel(a.estimate.price)+" · "+a.estimate.price.source);}
             if(a.estimate?.forecast){output.appendLine(forecastLabel(a.estimate.forecast));}
             if(a.history_status==="unavailable"){output.appendLine("本轮用量历史写入失败");}
             if(a.history_status==="different_model"){output.appendLine("实际模型与请求不同，本轮未纳入历史");}

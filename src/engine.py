@@ -9,6 +9,7 @@ from .budget import actual_total, estimate, meter
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
 from .packing import pack
+from .pricing import cost_summary, preview
 from .retrieval import context, rank
 from .verify import consistent, retry_feedback, run_tests, transitions, verdict
 from .workspace import SECRET, apply_edits, digest, snapshot
@@ -324,6 +325,7 @@ def repair(
                 )
                 if usage_history is not None:
                     quote["forecast"] = usage_history.forecast(provider, quote)
+                quote["price"] = preview(provider, quote)
                 attempt["estimate"] = quote
                 if fit_context and quote["can_fit"]:
                     decision = "fit"
@@ -376,6 +378,7 @@ def repair(
                 return stop("ERROR", str(exc))
             finally:
                 result["meter"] = meter(result["attempts"], token_budget)
+                result["cost"] = cost_summary(provider, result["attempts"])
                 if usage_history is not None:
                     attempt["history_status"] = usage_history.record(provider, quote, attempt)
         else:

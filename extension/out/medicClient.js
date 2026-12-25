@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiagnosticWorker = exports.runtime = void 0;
 exports.forecastLabel = forecastLabel;
+exports.priceLabel = priceLabel;
+exports.costLabel = costLabel;
 exports.run = run;
 const node_child_process_1 = require("node:child_process");
 const setup_1 = require("./setup");
@@ -18,6 +20,24 @@ function forecastLabel(f) {
         return "相似记录 " + f.count + "/" + f.minimum + " · 暂无法预测输出";
     }
     return "本轮总量参考 " + f.total + " Token · 输出中位数 " + f.output + " · 历史最少 " + f.smallest + "、最多 " + f.largest + "（" + f.count + " 条，实际可超出）";
+}
+function money(range) {
+    const clean = (x) => x.includes(".") ? x.replace(/0+$/, "").replace(/\.$/, "") : x;
+    return range[0] === range[1] ? clean(range[0]) : range.map(clean).join("–");
+}
+function priceLabel(p) {
+    if (!p) {
+        return "模型价格未知，无法估费";
+    }
+    const preview = p.expected ? "本轮参考 " + money(p.expected) : "仅输入 " + money(p.input) + "，输出样本不足或未启用预测";
+    return p.currency + " · " + preview + " · 预留对应 " + money(p.reserved) + "（按未命中缓存）";
+}
+function costLabel(cost) {
+    if (!cost) {
+        return "实际价格或计量信息不足，无法核算总费用";
+    }
+    const tier = cost.currency === "USD" ? "付费层参考，未核实免费额度" : "空闲至高峰时段";
+    return "按用量折算 " + cost.currency + " " + money(cost.range) + " · " + tier + (cost.cache_unknown ? " · 缓存命中数未知" : "") + " · 非账单";
 }
 function run(ctx, args, error, onStage, approve) {
     const { engine, python } = (0, setup_1.runtime)(ctx);

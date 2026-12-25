@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.9.0");
+    assert.equal(extension?.packageJSON.version,"7.10.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {usageLabel}=require(path.join(location,"evidence"));
@@ -13,7 +13,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.9","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.10","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -38,6 +38,14 @@ exports.run=async()=>{
         const {forecastLabel}=require(path.join(location,"medicClient"));
         assert.ok(budgetResult.attempts[0].estimate.forecast);
         assert.match(forecastLabel({count:5,minimum:5,smallest:60,largest:500,output:123,total:423}),/总量参考 423/);
+        const {priceLabel,costLabel}=require(path.join(location,"medicClient"));
+        const price=budgetResult.attempts[0].estimate.price;
+        if(budgetResult.attempts[0].estimate.model==="gemini-3.5-flash-lite"){
+            assert.match(priceLabel(price),/USD/);
+            assert.match(priceLabel(price),/预留对应/);
+        }
+        assert.match(costLabel(null),/无法核算/);
+        console.log("MEDIC_PRICE_OK");
         console.log("MEDIC_FORECAST_OK");
         assert.ok(budgetResult.attempts[0].estimate.input>0);
         const limit=budgetResult.attempts[0].estimate.reserved-120;

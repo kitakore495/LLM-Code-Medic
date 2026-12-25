@@ -22,7 +22,24 @@ export function forecastLabel(f?:Forecast):string {
     if(f.output==null){return "相似记录 "+f.count+"/"+f.minimum+" · 暂无法预测输出";}
     return "本轮总量参考 "+f.total+" Token · 输出中位数 "+f.output+" · 历史最少 "+f.smallest+"、最多 "+f.largest+"（"+f.count+" 条，实际可超出）";
 }
+type PriceRange=[string,string];
+type Price={currency:string;as_of:string;source:string;expected:PriceRange|null;input:PriceRange;reserved:PriceRange};
+function money(range:PriceRange){
+    const clean=(x:string)=>x.includes(".")?x.replace(/0+$/,"").replace(/\.$/,""):x;
+    return range[0]===range[1]?clean(range[0]):range.map(clean).join("–");
+}
+export function priceLabel(p?:Price|null){
+    if(!p){return "模型价格未知，无法估费";}
+    const preview=p.expected?"本轮参考 "+money(p.expected):"仅输入 "+money(p.input)+"，输出样本不足或未启用预测";
+    return p.currency+" · "+preview+" · 预留对应 "+money(p.reserved)+"（按未命中缓存）";
+}
+export function costLabel(cost:Result["cost"]){
+    if(!cost){return "实际价格或计量信息不足，无法核算总费用";}
+    const tier=cost.currency==="USD"?"付费层参考，未核实免费额度":"空闲至高峰时段";
+    return "按用量折算 "+cost.currency+" "+money(cost.range)+" · "+tier+(cost.cache_unknown?" · 缓存命中数未知":"")+" · 非账单";
+}
 export interface Quote {
+    price?:Price|null;
     forecast?:Forecast;
     model:string; margin:number; input:number; output_limit:number; reserved:number; round:number; rounds:number;
     can_fit:boolean; blocks:number; packed?:{paths:string[];before:number;from_blocks:number;from_chars:number};
@@ -30,6 +47,7 @@ export interface Quote {
     parts:{system:number;failure:number;files:number;feedback?:number};
 }
 export interface Result {
+    cost?:{currency:string;range:PriceRange;cache_unknown:boolean;as_of:string}|null;
     meter?: {known:number;missing:number;limit:number|null;over:boolean|null};
     reduction?: {original:number; value:string|unknown[]; valueJson:string; calls:number;
         status:"minimal"|"budget"|"inconclusive"; failure:string};
