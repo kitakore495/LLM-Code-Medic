@@ -120,10 +120,10 @@ def test_no_passing_baseline(monkeypatch):
     assert result["status"] == "UNVERIFIED" and run.call_count == 1
 
 
-def test_reject_shadowed_module(tmp_path):
+def test_reject_shadowed_module(scratch):
     checks = [["json.dumps", [1], "1"]]
     script = edit.contract({"json.py": ""}, checks)
-    harness = tmp_path / edit.HARNESS
+    harness = scratch / edit.HARNESS
     harness.write_text(script, encoding="utf8")
     with pytest.raises(ImportError, match="outside selected"):
         runpy.run_path(str(harness))
