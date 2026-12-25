@@ -1,57 +1,70 @@
+"""Local API for one explicitly bound workspace."""
+
 import os
-import sys
+import secrets
+import threading
+from pathlib import Path
+from typing import Literal
 
-from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
-ROOT_DIR = os.path.dirname(
-    os.path.dirname(
-        os.path.abspath(__file__)
+from src.engine import diagnose, repair
+
+app = FastAPI(title="LLM Code Medic", version="0.2.0")
+busy = threading.Lock()
+
+
+class Query(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    error_message: str = Field(max_length=6000)
+    focus: str = ""
+    variant: Literal["lexical", "imports", "graph"] = "graph"
+
+
+class Request(Query):
+    provider: Literal["deepseek", "gemini"]
+    trusted: Literal[True]
+    send_code: Literal[True]
+
+
+def workspace(token):
+    key = os.getenv("MEDIC_TOKEN")
+    root = os.getenv("MEDIC_ROOT")
+    if not key or not root or not secrets.compare_digest(token.encode(), key.encode()):
+        raise HTTPException(403, "需要配置项目目录和会话令牌")
+    return Path(root)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+def run(fn, *args, **kwargs):
+    if not busy.acquire(False):
+        raise HTTPException(409, "任务执行中")
+    try:
+        return fn(*args, **kwargs)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        busy.release()
+
+
+@app.post("/diagnose")
+def locate(query: Query, x_medic_token: str = Header("")):
+    return run(diagnose, workspace(x_medic_token), query.error_message, query.variant, query.focus)
+
+
+@app.post("/repair")
+def fix(query: Request, x_medic_token: str = Header("")):
+    return run(
+        repair,
+        workspace(x_medic_token),
+        query.error_message,
+        trusted=True,
+        provider=query.provider,
+        variant=query.variant,
+        focus=query.focus,
     )
-)
-
-ENV_PATH = os.path.join(
-    ROOT_DIR,
-    ".env"
-)
-
-load_dotenv(
-    dotenv_path=ENV_PATH,
-    override=True
-)
-
-if ROOT_DIR not in sys.path:
-    sys.path.insert(
-        0,
-        ROOT_DIR
-    )
-
-from fastapi import FastAPI
-
-from server.routes.repair import (
-    router as repair_router
-)
-
-from server.routes.diagnose import (
-    router as diagnose_router
-)
-
-from server.routes.health import (
-    router as health_router
-)
-
-app = FastAPI(
-    title="LLM Code Medic API",
-    version="1.0.0"
-)
-
-app.include_router(
-    health_router
-)
-
-app.include_router(
-    diagnose_router
-)
-
-app.include_router(
-    repair_router
-)

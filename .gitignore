@@ -230,3 +230,6 @@ out/                # TypeScript 编译输出目录
 dist/               # 打包产物
 *.vsix              # 编译出的插件安装包
 .vscode-test/       # 插件测试产生的临时环境
+# Local evaluation and reports
+runs/
+output/

@@ -1,0 +1,4 @@
+{"edits":[
+  {"path":"shop/rates.py","old":"subtotal > FREE_FROM","new":"subtotal >= FREE_FROM"},
+  {"path":"shop/receipt.py","old":"subtotal > FREE_FROM","new":"subtotal >= FREE_FROM"}
+]}

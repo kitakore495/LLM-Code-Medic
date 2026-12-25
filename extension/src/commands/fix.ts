@@ -1,40 +1,114 @@
-import * as vscode from 'vscode';
-import { MedicClient } from '../medicClient';
+import * as vscode from "vscode";
+import {createHash,randomUUID} from "node:crypto";
+import {realpath, readFile} from "node:fs/promises";
+import * as path from "node:path";
+import {run, Change, Check} from "../medicClient";
 
-export async function fixCommand(uri?: vscode.Uri) {
-    let repoRoot: string; // 保持原有变量名，不新增任何额外字段
+const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+const full = (doc: vscode.TextDocument) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
+const summary = (test?: Check) => {
+    const states = Object.values(test?.cases ?? {});
+    return ["passed","failure","skipped"].map(k => k + " " + states.filter(x=>x===k).length).join(" / ");
+};
 
-    if (uri && uri.fsPath) {
-        // 右键菜单触发：直接拿当前选中的绝对路径（不追溯父文件夹）
-        repoRoot = uri.fsPath;
-    } else {
-        // 命令面板/降级触发：直接拿当前编辑器的文件绝对路径（不追溯父文件夹）
-        const editor = vscode.window.activeTextEditor;
-        if (!editor) {
-            vscode.window.showErrorMessage("请右键点击文件/文件夹执行修复，或先打开一个代码文件");
-            return;
+type Item = {doc:vscode.TextDocument; old:string; change:Change; version:number; savedVersion?:number};
+export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, id = "llm-code-medic") {
+    const output = vscode.window.createOutputChannel("Code Medic");
+    const previews = new Map<string,string>();
+    let undo:Item[] = [];
+    let busy = false;
+    ctx.subscriptions.push(output, vscode.workspace.registerTextDocumentContentProvider(id, {
+        provideTextDocumentContent(uri) {return previews.get(uri.toString());}
+    }));
+    async function apply(items:Item[], reverse=false) {
+        const edit = new vscode.WorkspaceEdit();
+        for (const {doc,change,old,version,savedVersion} of items) {
+            if(doc.isClosed || doc.version !== (reverse ? savedVersion : version) ||
+                hash(doc.getText()) !== (reverse ? change.after : change.before)) {
+                throw new Error("文件已改变或关闭，为保护新编辑已停止");
+            }
+            edit.replace(doc.uri,full(doc),reverse ? old : change.text);
         }
-        repoRoot = editor.document.uri.fsPath;
+        if (!await vscode.workspace.applyEdit(edit)) {throw new Error("编辑未完成，请核对编辑器状态");}
+        undo = reverse ? [] : items;
+        for (const item of items) {
+            item.savedVersion = item.doc.version;
+            if(hash(item.doc.getText()) !== (reverse ? item.change.before : item.change.after)) {
+                throw new Error("编辑内容与预期不符，请使用编辑器撤销并检查差异");
+            }
+        }
+        dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器，尚未自动保存");
     }
-
-    // 提示当前发送给后端的真实路径
-    vscode.window.showInformationMessage(`LLM Code Medic 正在修复: ${repoRoot}`);
-
-    try {
-        const client = new MedicClient();
-        // 依旧只传递 repoRoot 和错误信息，接口完全不改变
-        const result = await client.repair(repoRoot, "Auto Repair");
-        if (result.is_fixed) {
-            const outputPath = result.output_dir || "D:\\python project\\LLM Code Medic\\output";
-            vscode.window.showInformationMessage(`修复成功\n修改文件数: ${result.modified_files.length}`, "打开输出目录").then(selection => {
-                if (selection === "打开输出目录") {
-                    vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(outputPath));
-                }
-            });
-        } else {
-            vscode.window.showWarningMessage(result.root_cause || "修复未完成");
+    async function execute(action:string,uri?:vscode.Uri) {
+        if(!vscode.workspace.isTrusted) {throw new Error("需要受信的工作区");}
+        if(action==="undo") {
+            if(!undo.length) {throw new Error("本次会话没有可撤销的补丁");}
+            return apply(undo,true);
         }
-    } catch (error) {
-        vscode.window.showErrorMessage(String(error));
+        const target=uri ?? vscode.window.activeTextEditor?.document.uri;
+        const folder=(target && vscode.workspace.getWorkspaceFolder(target)) ?? vscode.workspace.workspaceFolders?.[0];
+        if(!folder || folder.uri.scheme!=="file") {throw new Error("请先打开本地 Python 项目");}
+        const root=folder.uri.fsPath;
+        const focus=target && target.fsPath.endsWith(".py") && vscode.workspace.getWorkspaceFolder(target)===folder ?
+            path.relative(root,target.fsPath).split(path.sep).join("/") : "";
+        const repair=action==="fix";
+        const args=[repair ? "repair":"diagnose",root,"--focus",focus];
+        if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)===folder)) {
+            throw new Error("存在未保存的内容，请先保存再运行");
+        }
+        const error=await dialogs.showInputBox({prompt:"输入报错或符号名。修复模式会运行 pytest",value:focus});
+        if(error===undefined) {return;}
+        if(repair) {
+            const provider=await dialogs.showQuickPick(["replay","deepseek","gemini"],{title:"选择补丁来源，replay 仅用于 checkout 示例"});
+            if(!provider) {return;}
+            const msg=provider==="replay" ? "离线回放将执行示例补丁和项目测试。" :
+                "将向 "+provider+" 发送代码片段和错误日志，并在本机执行模型生成的代码。可能产生费用。";
+            if(await dialogs.showWarningMessage(root+"\n"+msg+" 临时副本不隔离系统权限。",{modal:true},"继续")!=="继续") {return;}
+            args.push("--trusted");
+            if(provider==="replay") {args.push("--replay",path.join(path.dirname(ctx.extensionPath),"examples/checkout/replay.json"));}
+            else {args.push("--provider",provider);}
+        }
+        const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在分析项目"},
+            ()=>run(ctx,args,error));
+        output.clear();
+        output.appendLine(result.status+" "+(result.reason??""));
+        for(const row of result.ranking??[]) {
+            const block=result.evidence?.find(b=>b.path===row.path);
+            output.appendLine(row.score+"  "+path.join(root,row.path)+":"+(block?.start??1)+"  "+(row.definition?"定义命中 ":"")+row.reason);
+        }
+        if(result.baseline) {output.appendLine("基线  "+summary(result.baseline));}
+        for(const a of result.attempts??[]) {if(a.check) {output.appendLine("候选  "+summary(a.check));}}
+        output.show(true);
+        if(result.status!=="VERIFIED" || !result.changes?.length) {return;}
+        const items:Item[]=[];
+        for(const change of result.changes) {
+            const file=path.resolve(root,change.path);
+            const rel=path.relative(await realpath(root),await realpath(file));
+            if(rel.startsWith("..") || path.isAbsolute(rel)) {throw new Error("路径超出工作区");}
+            const doc=await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+            if(doc.isDirty || hash(doc.getText())!==change.before || hash(await readFile(file,"utf8"))!==change.before ||
+                hash(change.text)!==change.after) {throw new Error("基线冲突或编码不兼容，已停止");}
+            items.push({doc,old:doc.getText(),version:doc.version,change});
+            const preview=vscode.Uri.from({scheme:id,path:"/"+randomUUID()+"/"+change.path});
+            previews.set(preview.toString(),change.text);
+            for(const warning of change.warnings){output.appendLine(change.path+"  "+warning);}
+            await vscode.commands.executeCommand("vscode.diff",doc.uri,preview,"Code Medic · "+change.path,{preview:false});
+        }
+        const confirm=await dialogs.showInformationMessage("请检查所有 Diff，确认后写入 "+items.length+" 个文件","应用全部","放弃");
+        if(confirm==="应用全部") {
+            for(const item of items) {
+                if(hash(await readFile(item.doc.uri.fsPath,"utf8"))!==item.change.before) {throw new Error("磁盘内容已改变，停止应用");}
+            }
+            await apply(items);
+        }
+    }
+    for(const action of ["fix","diagnose","undo"]) {
+        ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
+            if(busy) {return;}
+            busy=true;
+            try {await execute(action,uri);}
+            catch(e) {dialogs.showErrorMessage(String(e));}
+            finally {busy=false;}
+        }));
     }
 }

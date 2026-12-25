@@ -1,62 +1,33 @@
-export interface RepairResponse {
+import {spawn} from "node:child_process";
+import * as path from "node:path";
+import * as vscode from "vscode";
 
-    success: boolean;
-
-    is_fixed: boolean;
-
-    repairable: boolean;
-
-    analysis: string;
-
-    root_cause: string;
-
-    modified_files: string[];
-
-    verify_passed: boolean;
-
-    final_patch: string;
-
-    output_dir?: string;
+export interface Change {
+    path: string; before: string; after: string; text: string; warnings: string[];
 }
-
-export class MedicClient {
-
-    private readonly baseUrl =
-        "http://127.0.0.1:8000";
-
-    async repair(
-        repoRoot: string,
-        errorMessage: string
-    ): Promise<RepairResponse> {
-
-        const response =
-            await fetch(
-                `${this.baseUrl}/repair`,
-                {
-                    method: "POST",
-
-                    headers: {
-                        "Content-Type":
-                            "application/json"
-                    },
-
-                    body: JSON.stringify({
-                        repo_root: repoRoot,
-                        error_message: errorMessage
-                    })
-                }
-            );
-
-        if (!response.ok) {
-
-            throw new Error(
-                `HTTP ${response.status}`
-            );
-        }
-
-        const result =
-            await response.json();
-
-        return result as RepairResponse;
-    }
+export interface Check { cases: Record<string, string>; }
+export interface Result {
+    status: string; reason?: string; changes?: Change[]; baseline?: Check;
+    attempts?: {check?: Check}[];
+    ranking?: {path: string; reason: string; score: number; definition: boolean}[];
+    evidence?: {path: string; start: number; end: number}[];
+}
+export function run(ctx: vscode.ExtensionContext, args: string[], error: string): Promise<Result> {
+    const engine = path.dirname(ctx.extensionPath);
+    const python = path.join(engine, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+    return new Promise((resolve, reject) => {
+        const proc = spawn(python, ["-X","utf8","-m","src.main", ...args, "--stdin"], {
+            cwd: engine, windowsHide: true, timeout: 150000
+        });
+        let output = "", log = "";
+        proc.stdout.setEncoding("utf8").on("data", chunk => output += chunk);
+        proc.stderr.setEncoding("utf8").on("data", chunk => log += chunk);
+        proc.on("error", reject);
+        proc.stdin.on("error", reject);
+        proc.on("close", () => {
+            try {resolve(JSON.parse(output));}
+            catch {reject(new Error(log.slice(-600) || "后端超时或未返回有效结果，请检查 .venv"));}
+        });
+        proc.stdin.end(error, "utf8");
+    });
 }

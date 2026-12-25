@@ -1,106 +1,59 @@
-import os
+"""CLI used by humans and the VS Code process adapter."""
+
+import argparse
+import json
 import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-# =========================================================
-# 全局环境变量最先加载
-# =========================================================
-
-ROOT_DIR = (
-    os.path.dirname(
-        os.path.dirname(
-            os.path.abspath(__file__)
-        )
-    )
-)
-
-ENV_PATH = os.path.join(
-    ROOT_DIR,
-    ".env"
-)
-
-load_dotenv(
-    dotenv_path=ENV_PATH,
-    override=True
-)
-
-# =========================================================
-# PYTHONPATH
-# =========================================================
-
-if ROOT_DIR not in sys.path:
-    sys.path.insert(
-        0,
-        ROOT_DIR
-    )
-
-from src.engine.medic_engine import MedicEngine
-from src.config.runtime_config import runtime_config
-
-
-DEFAULT_ERROR = """
-Traceback (most recent call last):
-  File "main.py", line 11, in run_pipeline
-    result = utils.compute_core_logic(input_data)
-AttributeError: module 'utils' has no attribute 'compute_core_logic'
-"""
+from .engine import diagnose, repair
 
 
 def main():
-
-    print("=" * 50)
-
-    print(
-        "🎬 启动 "
-        "LLM-Code-Medic V4 "
-        "多文件智能协同修复系统..."
-    )
-
-    print(
-        f"📂 当前目标测试仓库: "
-        f"{runtime_config.test_repo_root}"
-    )
-
-    print("=" * 50)
-
-    if not os.path.exists(
-        runtime_config.test_repo_root
-    ):
-        print(
-            "❌ 错误: "
-            "未找到测试仓库路径 "
-            f"{runtime_config.test_repo_root}"
-        )
-        return
-
-    engine = MedicEngine(
-        repo_root=runtime_config.test_repo_root
-    )
-
-    result = engine.run(
-        error_message=DEFAULT_ERROR
-    )
-
-    print("\n==============================")
-    print("最终状态摘要")
-    print("==============================")
-
-    print(
-        f"is_fixed = "
-        f"{result.get('is_fixed')}"
-    )
-
-    print(
-        f"repairable = "
-        f"{result.get('repairable')}"
-    )
-
-    print(
-        f"root_cause = "
-        f"{result.get('root_cause_class')}"
-    )
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["diagnose", "repair"])
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--error", default="")
+    parser.add_argument("--stdin", action="store_true")
+    parser.add_argument("--focus", default="")
+    parser.add_argument("--variant", choices=["lexical", "imports", "graph"], default="graph")
+    parser.add_argument("--trusted", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--provider", choices=["deepseek", "gemini"])
+    group.add_argument("--replay", type=Path)
+    parser.add_argument("--attempts", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        error = sys.stdin.buffer.read(12000).decode() if args.stdin else args.error
+        if args.action == "diagnose":
+            data = diagnose(args.root, error, args.variant, args.focus)
+        else:
+            if args.provider:
+                load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+            data = repair(
+                args.root,
+                error,
+                trusted=args.trusted,
+                provider=args.provider,
+                replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
+                attempts=args.attempts,
+                variant=args.variant,
+                focus=args.focus,
+            )
+        if args.report:
+            if args.report.resolve().is_relative_to(args.root.resolve()):
+                raise ValueError("报告请保存到目标项目之外")
+            with args.report.open("x", encoding="utf8") as fp:
+                json.dump(data, fp, ensure_ascii=False, indent=2)
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return 0 if data["status"] in {"LOCATED", "VERIFIED"} else 2
+    except (OSError, ValueError) as exc:
+        print(json.dumps({"status": "ERROR", "reason": str(exc)}, ensure_ascii=False))
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

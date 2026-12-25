@@ -1,8 +1,8 @@
 {
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
-    "description": "One Click AI Code Repair",
-    "version": "0.1.8",
+    "description": "Python fault localization and test-verified patch review",
+    "version": "0.2.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -17,14 +17,24 @@
         "Other"
     ],
     "activationEvents": [
-        "onCommand:llm-code-medic.fix"
+        "onCommand:llm-code-medic.fix",
+        "onCommand:llm-code-medic.diagnose",
+        "onCommand:llm-code-medic.undo"
     ],
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
             {
                 "command": "llm-code-medic.fix",
-                "title": "LLM Code Medic: One Click Fix"
+                "title": "Code Medic: 验证并预览修复"
+            },
+            {
+                "command": "llm-code-medic.diagnose",
+                "title": "Code Medic: 只读诊断"
+            },
+            {
+                "command": "llm-code-medic.undo",
+                "title": "Code Medic: 撤销最近补丁"
             }
         ],
         "menus": {
