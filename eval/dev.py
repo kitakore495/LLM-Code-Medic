@@ -42,7 +42,7 @@ CASES = [
 ]
 
 
-def evaluate():
+def injected():
     dist = distribution("iniconfig")
     if dist.version != "2.3.1":
         raise ValueError("Use requirements.txt")
@@ -65,36 +65,40 @@ def evaluate():
             assert code.count(original) == 1
             (root / target).write_text(code.replace(original, broken), encoding="utf8")
             replay = {"edits": [{"path": target, "old": broken, "new": original}]}
-            result = repair(root, trusted=True, replay=replay)
-            before = result["baseline"]
-            assert list(before["cases"].values()).count("failure") == 1
-            files = snapshot(root)
-            ranks = {}
-            for variant in ("lexical", "imports", "graph"):
-                paths = [r["path"] for r in rank(files, before["trace"], variant) if r["editable"]]
-                ranks[variant] = paths.index(target) + 1
-            line = files[target][: files[target].index(broken)].count("\n") + 1
-            trace = "\n" + before["trace"]
-            single = context(files, rank(files, trace), trace, strategy="single")
-            yield {
-                "single_line_hit": any(
-                    e["path"] == target and e["start"] <= line <= e["end"] for e in single
-                ),
-                "code_chars": result["code_chars"],
-                "case": name,
-                "version": dist.version,
-                "injected": True,
-                "path": target,
-                "fixture_hash": before["snapshot"],
-                "rank": ranks,
-                "file_in_context": any(e["path"] == target for e in result["evidence"]),
-                "line_in_context": any(
-                    e["path"] == target and e["start"] <= line <= e["end"]
-                    for e in result["evidence"]
-                ),
-                "reason": result.get("reason"),
-                "reference_replay": result["status"],
-            }
+            yield name, root, target, broken, replay, dist.version
+
+
+def evaluate():
+    for name, root, target, broken, replay, version in injected():
+        result = repair(root, trusted=True, replay=replay)
+        before = result["baseline"]
+        assert list(before["cases"].values()).count("failure") == 1
+        files = snapshot(root)
+        ranks = {}
+        for variant in ("lexical", "imports", "graph"):
+            paths = [r["path"] for r in rank(files, before["trace"], variant) if r["editable"]]
+            ranks[variant] = paths.index(target) + 1
+        line = files[target][: files[target].index(broken)].count("\n") + 1
+        trace = "\n" + before["trace"]
+        single = context(files, rank(files, trace), trace, strategy="single")
+        yield {
+            "single_line_hit": any(
+                e["path"] == target and e["start"] <= line <= e["end"] for e in single
+            ),
+            "code_chars": result["code_chars"],
+            "case": name,
+            "version": version,
+            "injected": True,
+            "path": target,
+            "fixture_hash": before["snapshot"],
+            "rank": ranks,
+            "file_in_context": any(e["path"] == target for e in result["evidence"]),
+            "line_in_context": any(
+                e["path"] == target and e["start"] <= line <= e["end"] for e in result["evidence"]
+            ),
+            "reason": result.get("reason"),
+            "reference_replay": result["status"],
+        }
 
 
 if __name__ == "__main__":

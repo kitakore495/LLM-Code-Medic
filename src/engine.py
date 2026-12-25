@@ -7,6 +7,7 @@ from uuid import uuid4
 from .budget import actual_total, estimate
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, generate
+from .packing import pack
 from .retrieval import context, rank
 from .verify import consistent, retry_feedback, run_tests, transitions, verdict
 from .workspace import SECRET, apply_edits, digest, snapshot
@@ -197,6 +198,7 @@ def repair(
     progress=None,
     approve=None,
     token_budget=0,
+    fit_context=False,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -279,16 +281,43 @@ def repair(
                     spent=spent,
                     remaining=remaining,
                     over=over,
+                    can_fit=over and number == 1,
+                    blocks=len(payload["files"]),
+                    packed=attempt.get("packed"),
                     can_shrink=number == 1 and info["code_chars"] > 1,
                 )
                 attempt["estimate"] = quote
-                decision = approve(quote) if approve else "send"
+                if fit_context and quote["can_fit"]:
+                    decision = "fit"
+                else:
+                    decision = approve(quote) if approve else "send"
+                if decision == "fit" and quote["can_fit"]:
+                    selected = pack(files, info, payload, provider, remaining)
+                    if not selected:
+                        return stop("BUDGET", "没有能放入预算的可编辑片段，本轮未发送")
+                    attempt["packed"] = {
+                        "before": quote["reserved"],
+                        "from_blocks": len(blocks),
+                        "from_chars": info["code_chars"],
+                        "strategy": "joint",
+                        "paths": list(dict.fromkeys(b["path"] for b in selected)),
+                    }
+                    blocks = selected
+                    info = {
+                        **info,
+                        "code_chars": sum(len(b["text"]) for b in blocks),
+                        "evidence": [{k: v for k, v in b.items() if k != "text"} for b in blocks],
+                    }
+                    result.update(info)
+                    payload = {**payload, "files": blocks}
+                    continue
                 if decision == "shrink" and quote["can_shrink"]:
                     smaller, selected = locate(
                         files, failure, variant, focus, info["code_chars"] // 2
                     )
                     if not any(b["editable"] for b in selected):
                         return stop("BUDGET", "缩减后没有可编辑的代码，已停止发送")
+                    attempt.pop("packed", None)
                     info, blocks = smaller, selected
                     result.update(info)
                     payload = {**payload, "files": blocks}

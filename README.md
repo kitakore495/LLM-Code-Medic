@@ -1,4 +1,6 @@
-# LLM Code Medic · V7.6
+# LLM Code Medic · V7.7
+
+**超出预算，哪些代码值得留下？** 在线修复首轮超过设置的 Token 软预算时，选择「按预算选取」。Code Medic 会比较不同文件组合，优先保留相关片段及其调用的模块，展示新的预留量和保留文件，等你确认后再发送。[使用方法](extension/README.md#按预算选取)
 
 **先看预算再发代码。** 在线修复在本地复现故障后，会逐轮展示输入 Token 估算、输出上限和预留量。可先缩减源码再决定是否发送，在设置中用 codeMedic.tokenBudget 限制预留。详见[修复预算](extension/README.md#修复预算)。
 

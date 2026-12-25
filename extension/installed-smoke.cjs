@@ -5,11 +5,11 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.6.0");
+    assert.equal(extension?.packageJSON.version,"7.7.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.6","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.7","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -31,6 +31,13 @@ exports.run=async()=>{
             });
         assert.equal(budgetResult.status,"CANCELLED");
         assert.ok(budgetResult.attempts[0].estimate.input>0);
+        const limit=budgetResult.attempts[0].estimate.reserved-120;
+        const packed=await run(client,["repair",checkout,"--provider","gemini","--trusted","--confirm-tokens",
+            "--token-budget",String(limit),"--focus","shop/rates.py"],"threshold",undefined,async q=>q.can_fit?"fit":"cancel");
+        assert.equal(packed.status,"CANCELLED");
+        const quote=packed.attempts[0].estimate;
+        assert.ok(quote.reserved<=limit && quote.packed.before>limit && quote.packed.paths.length);
+        console.log("MEDIC_PACKING_INSTALLED_OK",JSON.stringify(quote));
         console.log("MEDIC_BUDGET_INSTALLED_OK");
         assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.reduce"));
         require("node:fs").writeFileSync(path.join(root,"sample_reduce.py"),

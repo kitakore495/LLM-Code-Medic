@@ -104,6 +104,27 @@ smoke.run().then(async()=>{
     await mock.commands.executeCommand("budget-test.fix",file(path.join(root,"shop","rates.py")));
     assert.equal(previews,2);
     assert.ok(lines.some(l=>l.startsWith("CANCELLED ")));
+    mock.workspace.getConfiguration=()=>({get:(key,defaultValue)=>key==="tokenBudget"?3340:defaultValue});
+    let fitted=false;
+    require("./out/commands/fix").register(budgetCtx,{
+        showInputBox:async()=>"threshold",
+        showQuickPick:async()=>"deepseek",
+        showWarningMessage:async(msg,options,...actions)=>{
+            if(!options.detail){return "继续";}
+            if(actions.includes("按预算选取")){
+                assert.ok(!actions.includes("发送本轮"));
+                return "按预算选取";
+            }
+            assert.match(options.detail,/保留文件/);
+            assert.ok(actions.includes("发送本轮"));
+            fitted=true;
+            return undefined;
+        },
+        showErrorMessage:s=>assert.fail(s)
+    },"packing-test");
+    await mock.commands.executeCommand("packing-test.fix",file(path.join(root,"shop","rates.py")));
+    assert.ok(fitted);
+    console.log("MEDIC_PACKING_COMMAND_OK");
     for(const d of budgetCtx.subscriptions)d.dispose();
     console.log("MEDIC_BUDGET_COMMAND_OK");
     console.log("HEADLESS_OK",diffs,"diffs");

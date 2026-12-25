@@ -31,6 +31,11 @@ def main():
     )
     parser.add_argument("--trusted", action="store_true")
     parser.add_argument(
+        "--fit-context",
+        action="store_true",
+        help="Select evidence under the first-round Token budget",
+    )
+    parser.add_argument(
         "--token-budget",
         type=int,
         default=0,
@@ -111,6 +116,7 @@ def main():
                 error,
                 trusted=args.trusted,
                 token_budget=args.token_budget,
+                fit_context=args.fit_context,
                 approve=confirm if args.confirm_tokens or args.preview else None,
                 provider=args.provider,
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
@@ -125,7 +131,11 @@ def main():
                 focus=args.focus,
             )
         if args.preview and data.get("attempts") and data["attempts"][0].get("estimate"):
-            data = {"status": "PREVIEW", "estimate": data["attempts"][0]["estimate"]}
+            data = {
+                "status": "PREVIEW",
+                "estimate": data["attempts"][0]["estimate"],
+                **({"reason": data["reason"]} if data["status"] == "BUDGET" else {}),
+            }
         if args.report:
             if args.report.resolve().is_relative_to(args.root.resolve()):
                 raise ValueError("报告请保存到目标项目之外")

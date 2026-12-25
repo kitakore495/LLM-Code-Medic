@@ -6,22 +6,24 @@ from math import ceil
 from .models import DEFAULTS, OUTPUT_LIMIT, SYSTEM, serialize
 
 
-def estimate(provider, payload):
-    """Attribute each added JSON segment to a field, including escaping and metadata."""
+def units(provider, text, field):
+    """Unrounded hundredths of estimated tokens, additive across JSON segments."""
     deepseek = provider == "deepseek"
+    ascii_chars = sum(c.isascii() for c in text)
+    cjk = sum("\u4e00" <= c <= "\u9fff" for c in text)
+    rest = len(text) - ascii_chars - cjk
+    weight = {
+        "system": 30 if deepseek else 25,
+        "files": 38 if deepseek else 40,
+        "feedback": 36,
+        "failure": 33,
+    }.get(field, 35)
+    return ascii_chars * weight + cjk * 60 + rest * 200
 
+
+def estimate(provider, payload):
     def count(text, field):
-        ascii_chars = sum(c.isascii() for c in text)
-        cjk = sum("\u4e00" <= c <= "\u9fff" for c in text)
-        rest = len(text) - ascii_chars - cjk
-        # Code-heavy JSON contains far more punctuation than the English instructions.
-        weight = {
-            "system": 0.30 if deepseek else 0.25,
-            "files": 0.38 if deepseek else 0.40,
-            "feedback": 0.36,
-            "failure": 0.33,
-        }.get(field, 0.35)
-        return ceil(ascii_chars * weight + cjk * 0.60 + rest * 2)
+        return ceil(units(provider, text, field) / 100)
 
     model = os.getenv(f"MEDIC_{provider.upper()}_MODEL") or DEFAULTS[provider][1]
     parts = {"system": count(SYSTEM, "system")}

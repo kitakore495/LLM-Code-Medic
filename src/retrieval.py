@@ -45,7 +45,7 @@ def graph(files, variant):
     return edges
 
 
-def bind_edges(p, tree, paths, variant, link, record_import=None):
+def bind_edges(p, tree, paths, variant, link, record_import=None, *, record_call=None):
     """Resolve a single module against a fixed namespace."""
     bindings = defaultdict(set)
     for node in tree.body:
@@ -76,7 +76,7 @@ def bind_edges(p, tree, paths, variant, link, record_import=None):
                 continue
             target = paths[module][0]
             if record_import is not None:
-                record_import(node.lineno,target)
+                record_import(node.lineno, target)
             link(p, target, 0.8, f"import L{node.lineno}")
             if variant == "graph":
                 link(target, p, 0.6, f"imported by L{node.lineno}")
@@ -98,7 +98,10 @@ def bind_edges(p, tree, paths, variant, link, record_import=None):
             continue
         f = n.func.value if isinstance(n.func, ast.Attribute) else n.func
         if isinstance(f, ast.Name) and f.id not in shadow and len(bindings.get(f.id, ())) == 1:
-            link(p, next(iter(bindings[f.id])), 1, f"call {f.id} L{n.lineno}")
+            target = next(iter(bindings[f.id]))
+            link(p, target, 1, f"call {f.id} L{n.lineno}")
+            if record_call is not None:
+                record_call(p, target, n.lineno)
 
 
 def rank(files, error, variant="graph", focus=""):
