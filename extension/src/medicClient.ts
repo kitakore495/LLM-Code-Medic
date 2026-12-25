@@ -43,6 +43,7 @@ export interface Quote {
     forecast?:Forecast;
     model:string; margin:number; input:number; output_limit:number; reserved:number; round:number; rounds:number;
     can_fit:boolean; blocks:number; packed?:{paths:string[];before:number;from_blocks:number;from_chars:number};
+    allowance:number|null; held:number; required_edits:number;
     remaining:number|null; spent:number|null; over:boolean; can_shrink:boolean;
     parts:{system:number;failure:number;files:number;feedback?:number};
 }

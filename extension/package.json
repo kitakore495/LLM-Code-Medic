@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "7.10.0",
+    "version": "7.11.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -179,6 +179,12 @@
                     "scope":"application",
                     "default":true,
                     "description":"根据本机跨项目的修复用量预测输出。仅保存分组摘要和 Token 数字，不存源码、报错或路径。关闭后停止读写，已有记录可用清空命令移除。"
+                },
+                "codeMedic.reserveRetry": {
+                    "type":"boolean",
+                    "scope":"application",
+                    "default":false,
+                    "description":"启用两轮且设有 Token 软预算时，先给第二轮留一半额度。首轮确认前可释放。"
                 },
                 "codeMedic.tokenBudget": {
                     "type":"integer",

@@ -315,6 +315,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 args.push("--replay", path.join((0, setup_1.runtime)(ctx).engine, "examples/checkout", combine ? "combine.json" : rounds === 2 ? "retry.json" : "replay.json"));
             }
             else {
+                if (rounds === 2 && config.get("reserveRetry", false)) {
+                    args.push("--reserve-retry");
+                }
                 if (config.get("usageHistory", true)) {
                     args.push("--usage-history");
                 }
@@ -341,15 +344,17 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 "约 " + q.input + " 输入 Token · 余量 " + q.margin + " · 输出上限 " + q.output_limit + " · 本轮预留 " + q.reserved,
                 "代码与位置 " + parts.files + " · 故障 " + parts.failure + " · 系统 " + parts.system + " · 反馈 " + (parts.feedback ?? 0),
                 available + (q.round > 1 ? " · 上轮实际 " + (q.spent ?? "未知") : ""),
+                q.held ? "本轮可用 " + q.allowance + " · 已留 " + q.held + " 给重试（可释放后重估）" : "",
+                q.required_edits ? "重试按最新失败信息排序，需保留 " + q.required_edits + " 处首轮修改原文及反馈，放不下则停止。" : "",
                 q.packed ? "按预算选取 · 预留 " + q.packed.before + " → " + q.reserved + " · 片段 " + q.packed.from_blocks + " → " + q.blocks + "，可能丢失线索。" : "",
                 q.packed ? "保留文件 " + q.packed.paths.join("、").slice(0, 360) : "",
                 q.can_fit ? "按预算选取会保留相关片段或关键行附近的窗口，再次确认后才发送。" : "",
-                q.over ? "超过软预算，已阻止本轮发送。" : "本地字符估算，实际用量可能不同。仅本轮授权。",
+                q.over ? "超过本轮额度，已阻止发送。" : "本地字符估算，实际用量可能不同。仅本轮授权。",
                 q.can_shrink ? "缩减会将当前源码字符量减半并重新检索，可能丢失线索。" : ""
             ].filter(Boolean).join("\n");
-            const choices = [...(q.over ? [] : ["发送本轮"]), ...(q.can_fit ? ["按预算选取"] : []), ...(q.can_shrink ? ["缩减后重估"] : [])];
+            const choices = [...(q.over ? [] : ["发送本轮"]), ...(q.can_fit ? ["按预算选取"] : []), ...(q.held ? ["释放重试预留"] : []), ...(q.can_shrink ? ["缩减后重估"] : [])];
             const choice = await dialogs.showWarningMessage(q.model + " · 修复预算 " + q.round + "/" + q.rounds, { modal: true, detail }, ...choices);
-            return choice === "发送本轮" ? "send" : choice === "按预算选取" ? "fit" : choice === "缩减后重估" ? "shrink" : "cancel";
+            return choice === "释放重试预留" ? "release" : choice === "发送本轮" ? "send" : choice === "按预算选取" ? "fit" : choice === "缩减后重估" ? "shrink" : "cancel";
         }) : worker.query(root, focus, query, budget, describe ? "symptom" : "focused"));
         view.show(root, result);
         if (id === "llm-code-medic") {

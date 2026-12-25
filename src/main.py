@@ -34,6 +34,11 @@ def main():
     )
     parser.add_argument("--trusted", action="store_true")
     parser.add_argument(
+        "--reserve-retry",
+        action="store_true",
+        help="Hold half the token budget for a second attempt",
+    )
+    parser.add_argument(
         "--usage-history",
         action="store_true",
         help="Use local anonymous repair counts for output forecasts",
@@ -41,7 +46,7 @@ def main():
     parser.add_argument(
         "--fit-context",
         action="store_true",
-        help="Select evidence under the first-round Token budget",
+        help="Select evidence under the current round Token budget",
     )
     parser.add_argument(
         "--token-budget",
@@ -131,6 +136,7 @@ def main():
                 token_budget=args.token_budget,
                 usage_history=History() if args.usage_history else None,
                 fit_context=args.fit_context,
+                reserve_retry=args.reserve_retry,
                 approve=confirm if args.confirm_tokens or args.preview else None,
                 provider=args.provider,
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,

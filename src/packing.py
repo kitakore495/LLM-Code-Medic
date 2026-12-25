@@ -77,7 +77,17 @@ def options(files, info, blocks, provider):
         yield variants
 
 
-def choose(groups, capacity, strategy):
+def covers(blocks, edit):
+    old = edit["old"].replace("\r\n", "\n")
+    return any(
+        block["path"] == edit["path"] and old in block["text"].replace("\r\n", "\n")
+        for block in blocks
+    )
+
+
+def choose(groups, capacity, strategy, required=()):
+    if required and strategy != "joint":
+        raise ValueError("Required edits need joint selection")
     if strategy in ("rank", "density"):
         selected = {}
         choices = [item for group in groups for item in group]
@@ -94,7 +104,18 @@ def choose(groups, capacity, strategy):
         raise ValueError("未知策略")
     best = (0, 0)
     winner = []
-    for choices in product(*[[None, *g] for g in groups]):
+    # A previously edited file cannot be dropped or reduced past its edit anchors.
+    if not {e["path"] for e in required}.issubset({g[0].path for g in groups}):
+        return []
+    menus = []
+    for g in groups:
+        edits = [e for e in required if e["path"] == g[0].path]
+        menus.append(
+            [item for item in g if all(covers(item.blocks, e) for e in edits)]
+            if edits
+            else [None, *g]
+        )
+    for choices in product(*menus):
         selected = [x for x in choices if x]
         cost = sum(x.cost for x in selected)
         if cost > capacity or not any(x.blocks[0]["editable"] for x in selected):
@@ -117,9 +138,11 @@ def choose(groups, capacity, strategy):
     return winner
 
 
-def pack(files, info, payload, provider, limit, strategy="joint"):
-    """First round only. Reserve output and the 20% input margin before solving."""
+def pack(files, info, payload, provider, limit, strategy="joint", *, required=()):
+    """Reserve output and the 20% input margin before solving."""
     blocks = payload["files"]
+    if any(not covers(blocks, e) for e in required):
+        return []
     if estimate(provider, payload)["reserved"] <= limit:
         return blocks
     base = estimate(provider, {**payload, "files": []})
@@ -131,7 +154,7 @@ def pack(files, info, payload, provider, limit, strategy="joint"):
     if capacity <= 0:
         return []
     groups = list(options(files, info, blocks, provider))
-    selected = choose(groups, capacity, strategy)
+    selected = choose(groups, capacity, strategy, required)
     paths = {x.path: x.blocks for x in selected}
     result = [block for g in groups for block in paths.get(g[0].path, [])]
     if not result or estimate(provider, {**payload, "files": result})["reserved"] > limit:

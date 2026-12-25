@@ -126,7 +126,28 @@ smoke.run().then(async()=>{
     await mock.commands.executeCommand("packing-test.fix",file(path.join(root,"shop","rates.py")));
     assert.ok(fitted);
     console.log("MEDIC_PACKING_COMMAND_OK");
+    mock.workspace.getConfiguration=()=>({get:(key,def)=>({maxAttempts:2,tokenBudget:5000,reserveRetry:true}[key]??def)});
+    let released=false;
+    require("./out/commands/fix").register(budgetCtx,{
+        showInputBox:async()=>"threshold",
+        showQuickPick:async()=>"gemini",
+        showWarningMessage:async(msg,options,...actions)=>{
+            if(!options.detail){return "继续";}
+            if(actions.includes("释放重试预留")){
+                assert.match(options.detail,/已留 2500/);
+                assert.ok(!actions.includes("发送本轮"));
+                released=true;
+                return "释放重试预留";
+            }
+            assert.ok(released && actions.includes("发送本轮"));
+            return undefined;
+        },
+        showErrorMessage:s=>assert.fail(s)
+    },"reserve-test");
+    await mock.commands.executeCommand("reserve-test.fix",file(path.join(root,"shop","rates.py")));
+    assert.ok(released);
     for(const d of budgetCtx.subscriptions)d.dispose();
+    console.log("MEDIC_RESERVE_COMMAND_OK");
     console.log("MEDIC_BUDGET_COMMAND_OK");
     const {usageLabel}=require("./out/evidence");
     assert.match(usageLabel({known:90,missing:0,limit:100,over:false}),/剩余 10/);

@@ -8,7 +8,7 @@ from uuid import uuid4
 from .budget import actual_total, estimate, meter
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
-from .packing import pack
+from .packing import covers, pack
 from .pricing import cost_summary, preview
 from .retrieval import context, rank
 from .verify import consistent, retry_feedback, run_tests, transitions, verdict
@@ -193,11 +193,7 @@ def checked_candidate(files, blocks, answer):
     allowed = {b["path"] for b in blocks if b["editable"]}
     candidate = apply_edits(files, allowed, answer["edits"])
     for edit in answer["edits"]:
-        if not any(
-            block["path"] == edit["path"]
-            and edit["old"].replace("\r\n", "\n") in block["text"].replace("\r\n", "\n")
-            for block in blocks
-        ):
+        if not covers(blocks, edit):
             raise ValueError("补丁超出已提供的上下文片段")
     change = changes(files, candidate)
     return candidate, change
@@ -235,6 +231,7 @@ def repair(
     approve=None,
     token_budget=0,
     fit_context=False,
+    reserve_retry=False,
     usage_history=None,
 ):
     if not 1 <= budget <= MAX_BUDGET:
@@ -309,16 +306,22 @@ def repair(
             if token_budget and spent is None:
                 return stop("BUDGET", "首轮实际用量未知，已停止预算内重试")
             remaining = token_budget - spent if token_budget else None
+            held = token_budget // 2 if reserve_retry and number == 1 and limit == 2 else 0
+            required = history[0] if number == 2 else ()
             while True:
+                allowance = remaining - held if remaining is not None else None
                 quote = estimate(provider, payload)
-                over = remaining is not None and quote["reserved"] > remaining
+                over = allowance is not None and quote["reserved"] > allowance
                 quote.update(
                     round=number,
                     rounds=limit,
                     spent=spent,
                     remaining=remaining,
                     over=over,
-                    can_fit=over and number == 1,
+                    can_fit=over and allowance > 0,
+                    allowance=allowance,
+                    held=held,
+                    required_edits=len(required),
                     blocks=len(payload["files"]),
                     packed=attempt.get("packed"),
                     can_shrink=number == 1 and info["code_chars"] > 1,
@@ -331,15 +334,40 @@ def repair(
                     decision = "fit"
                 else:
                     decision = approve(quote) if approve else "send"
+                if decision == "release" and held:
+                    held = 0
+                    continue
                 if decision == "fit" and quote["can_fit"]:
-                    selected = pack(files, info, payload, provider, remaining)
+                    selection_info = info
+                    if required:
+                        # Re-rank only. The new retrieval must never widen the authorized snippets.
+                        feedback = payload["feedback"]
+                        signal = (
+                            feedback["result"]
+                            + "\n"
+                            + "\n".join(
+                                case
+                                for key in ("remaining", "regressions")
+                                for case in feedback["cases"].get(key, [])
+                            )
+                        )
+                        if signal.strip():
+                            refreshed, _ = locate(files, signal, variant, "", budget)
+                            selection_info = {**info, "ranking": refreshed["ranking"]}
+                    selected = pack(
+                        files, selection_info, payload, provider, allowance, required=required
+                    )
                     if not selected:
+                        if required:
+                            return stop(
+                                "BUDGET", "剩余额度放不下首轮修改原文与失败反馈，本轮未发送"
+                            )
                         return stop("BUDGET", "没有能放入预算的可编辑片段，本轮未发送")
                     attempt["packed"] = {
                         "before": quote["reserved"],
                         "from_blocks": len(blocks),
                         "from_chars": info["code_chars"],
-                        "strategy": "joint",
+                        "strategy": "retry" if required else "joint",
                         "paths": list(dict.fromkeys(b["path"] for b in selected)),
                     }
                     blocks = selected
@@ -363,7 +391,7 @@ def repair(
                     payload = {**payload, "files": blocks}
                     continue
                 if over:
-                    return stop("BUDGET", "本轮预留（含输入余量和输出上限）超过剩余预算，未发送")
+                    return stop("BUDGET", "本轮预留（含输入余量和输出上限）超过本轮额度，未发送")
                 if decision != "send":
                     return stop("CANCELLED", "已取消本轮请求，未发送")
                 break
