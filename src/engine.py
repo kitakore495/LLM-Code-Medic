@@ -1,3 +1,4 @@
+import ast
 import re
 from difflib import unified_diff
 from pathlib import Path
@@ -27,6 +28,45 @@ def diagnose(root: Path, error: str, variant="graph", focus=""):
     return {"status": "LOCATED", "variant": variant, **info}
 
 
+def lost_comparison_cases(old, new):
+    """Flag lost order relations on matching operands. Advisory only."""
+    relations = {
+        ast.Lt: {-1},
+        ast.LtE: {-1, 0},
+        ast.Eq: {0},
+        ast.Gt: {1},
+        ast.GtE: {0, 1},
+        ast.NotEq: {-1, 1},
+    }
+
+    def comparisons(code):
+        found = {}
+        for node in ast.walk(ast.parse(code.lstrip("\ufeff"))):
+            if not isinstance(node, ast.Compare) or len(node.ops) != 1:
+                continue
+            op = type(node.ops[0])
+            if op not in relations:
+                continue
+            key = (ast.dump(node.left), ast.dump(node.comparators[0]))
+            found.setdefault(key, []).append((relations[op], node.lineno))
+        return found
+
+    try:
+        a, b = comparisons(old), comparisons(new)
+    except SyntaxError:
+        return []
+    alerts = []
+    for key in a.keys() & b.keys():
+        if len(a[key]) != 1 or len(b[key]) != 1:
+            continue
+        removed = a[key][0][0] - b[key][0][0]
+        if removed:
+            labels = {-1: "小于", 0: "等于", 1: "大于"}
+            lost = "、".join(labels[k] for k in sorted(removed))
+            alerts.append(f"第 {b[key][0][1]} 行比较条件变化，请核对原先满足「{lost}」的输入")
+    return sorted(alerts)
+
+
 def changes(files, candidate):
     out = []
     for p, old in files.items():
@@ -34,7 +74,7 @@ def changes(files, candidate):
         if old == new:
             continue
         lines = list(unified_diff(old.splitlines(True), new.splitlines(True), "a/" + p, "b/" + p))
-        warnings = []
+        warnings = lost_comparison_cases(old, new)
         if re.search(r"(?m)^\+.*(?:except\b|return (?:None|0|False)\b|#\s*type:)", "".join(lines)):
             warnings.append("请检查新增异常处理或默认值")
         out.append(
@@ -51,6 +91,21 @@ def changes(files, candidate):
     if sum(c["count"] for c in out) > 120:
         raise ValueError("累计增删超过 120 行")
     return out
+
+
+def checked_candidate(files, blocks, answer):
+    """The exact same edit policy for production and benchmark candidates."""
+    allowed = {b["path"] for b in blocks if b["editable"]}
+    candidate = apply_edits(files, allowed, answer["edits"])
+    for edit in answer["edits"]:
+        if not any(
+            block["path"] == edit["path"]
+            and edit["old"].replace("\r\n", "\n") in block["text"].replace("\r\n", "\n")
+            for block in blocks
+        ):
+            raise ValueError("补丁超出已提供的上下文片段")
+    change = changes(files, candidate)
+    return candidate, change
 
 
 def repair(
@@ -87,8 +142,7 @@ def repair(
     failure = error[:1500] + "\n" + before["trace"]
     info, blocks = locate(files, failure, variant, focus)
     result.update(info)
-    allowed = {b["path"] for b in blocks if b["editable"]}
-    if not allowed:
+    if not any(b["editable"] for b in blocks):
         return {**result, "status": "NEEDS_INPUT", "reason": "没有找到可编辑证据"}
     payload = {"failure": failure[:6000], "files": blocks}
     for i in range(1 if replay is not None else min(2, max(1, attempts))):
@@ -102,15 +156,7 @@ def repair(
         if not isinstance(answer, dict) or not answer.get("edits"):
             return {**result, "status": "NEEDS_INPUT", "reason": "缺少可用修复依据", "changes": []}
         try:
-            candidate = apply_edits(files, allowed, answer["edits"])
-            for edit in answer["edits"]:
-                if not any(
-                    block["path"] == edit["path"]
-                    and edit["old"].replace("\r\n", "\n") in block["text"].replace("\r\n", "\n")
-                    for block in blocks
-                ):
-                    raise ValueError("补丁超出已提供的上下文片段")
-            change = changes(files, candidate)
+            candidate, change = checked_candidate(files, blocks, answer)
         except ValueError as exc:
             return {**result, "status": "REJECTED", "reason": str(exc), "changes": []}
         if change == result["changes"]:

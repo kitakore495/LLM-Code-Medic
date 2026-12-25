@@ -156,7 +156,7 @@ def test_provider(monkeypatch, name):
     answer, usage = models.generate(name, {"failure": "price"})
     assert answer == REPLAY and usage["usage"]["total_tokens"] == 50
     assert post.call_args.args[0].startswith(models.DEFAULTS[name][0])
-    expected = {"deepseek": "deepseek-flash", "gemini": "gemini-4-hydrogen"}[name]
+    expected = {"deepseek": "deepseek-flash", "gemini": "gemini-3.5-flash-lite"}[name]
     assert post.call_args.kwargs["json"]["model"] == usage["model"] == expected
     monkeypatch.setenv("MEDIC_" + name.upper() + "_MODEL", "custom-test-model")
     models.generate(name, {"failure": "price"})

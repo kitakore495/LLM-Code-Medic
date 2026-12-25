@@ -233,3 +233,11 @@ dist/               # 打包产物
 # Local evaluation and reports
 runs/
 output/
+
+# Local notes and generated results
+local-notes/
+docs/[0-9][0-9]-*.md
+docs/*.jsonl
+.env.*
+!.env.example
+*.bundle

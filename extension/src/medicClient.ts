@@ -8,7 +8,11 @@ export interface Change {
 export interface Check { cases: Record<string, string>; }
 export interface Result {
     status: string; reason?: string; changes?: Change[]; baseline?: Check;
-    attempts?: {check?: Check}[];
+    code_chars?: number;
+    attempts?: {
+        provider: string; served?: string; model?: string; elapsed_ms?: number;
+        usage?: {total_tokens?: number}; check?: Check;
+    }[];
     ranking?: {path: string; reason: string; score: number; definition: boolean}[];
     evidence?: {path: string; start: number; end: number}[];
 }

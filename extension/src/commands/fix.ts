@@ -77,7 +77,25 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             output.appendLine(row.score+"  "+path.join(root,row.path)+":"+(block?.start??1)+"  "+(row.definition?"定义命中 ":"")+row.reason);
         }
         if(result.baseline) {output.appendLine("基线  "+summary(result.baseline));}
-        for(const a of result.attempts??[]) {if(a.check) {output.appendLine("候选  "+summary(a.check));}}
+        if(result.code_chars !== undefined) {
+            output.appendLine("上下文代码量  "+result.code_chars+" 字符");
+        }
+        for(const a of result.attempts??[]) {
+            const model = a.served || a.model || "离线回放";
+            const usage = a.usage?.total_tokens;
+            output.appendLine([model, usage==null ? "" : usage+" tokens",
+                a.elapsed_ms==null ? "" : a.elapsed_ms+" ms"].filter(Boolean).join(" · "));
+            if(a.check) {
+                output.appendLine("候选  "+summary(a.check));
+                const before = result.baseline?.cases ?? {};
+                const after = a.check.cases;
+                for(const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+                    if(before[key]!==after[key]) {
+                        output.appendLine("  "+key+"  "+(before[key]??"缺失")+" → "+(after[key]??"缺失"));
+                    }
+                }
+            }
+        }
         output.show(true);
         if(result.status!=="VERIFIED" || !result.changes?.length) {return;}
         const items:Item[]=[];

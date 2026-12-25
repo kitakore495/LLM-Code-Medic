@@ -1,12 +1,12 @@
-# LLM Code Medic · V6 开发版
+# LLM Code Medic · V6.1 开发版
 
 面向可信 Python 项目的故障定位和补丁审查工具。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
-[阶段 01 · 复试讲义与数据](docs/01-verification.md) · [VS Code 使用方法](extension/README.md) · [开发实验](eval/dev.py)
+[VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
 
 ## Windows 快速开始
 
-本机开发目录是 D:\python project\LLM Code Medic V6，安装完成后可直接从第二组命令开始。全新安装需 Python 3.12、Node 22 和 npm。
+需要 Python 3.12、Node 22 和 npm。在仓库根目录执行以下命令。只使用 CLI 时可以省略两条 npm 命令。
 
 ~~~powershell
 python -m venv .venv
@@ -27,7 +27,7 @@ node extension/headless.cjs
 
 ## 模型
 
-按 .env.example 在引擎根目录新建 .env，使用供应商官方密钥。已有环境变量优先。旧项目使用的第三方聚合平台密钥和地址不直接复用。默认模型为 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 和 [Gemini Hydrogen](https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen)，Gemini 使用[兼容端点](https://ai.google.dev/gemini-api/docs/openai)。默认标识分别为 `deepseek-flash` 和 `gemini-4-hydrogen`。通过 MEDIC_DEEPSEEK_MODEL、MEDIC_GEMINI_MODEL 覆盖。若沿用旧配置，请更新或移除旧模型覆盖值。Gemini 提供[免费层](https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen)，实际配额和计费以所用项目为准。命令行显式选择一个供应商，不自动切换。两者均为模拟协议测试，尚未验证真实账户、地区或额度。
+按 .env.example 在引擎根目录新建 .env，使用供应商官方密钥。已有环境变量优先。旧项目使用的第三方聚合平台密钥和地址不直接复用。默认模型为 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 和 [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)，Gemini 使用[兼容端点](https://ai.google.dev/gemini-api/docs/openai)。默认标识分别为 `deepseek-flash` 和 `gemini-3.5-flash-lite`。通过 MEDIC_DEEPSEEK_MODEL、MEDIC_GEMINI_MODEL 覆盖。若沿用旧配置，请更新或移除旧模型覆盖值。Gemini 提供[免费层](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)，实际配额和计费以所用项目为准。命令行显式选择一个供应商，不自动切换。已在合成样例中测试两家真实接口。不同账号、地区与时间的可用性可能变化。
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m src.main repair examples/checkout --trusted --provider deepseek
@@ -57,4 +57,14 @@ GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体�
 
 当前限制包括最多 2,000 个快照文件、12 MB、单文件 500 KiB，仅复制 UTF-8 Python 源码和少量 pytest 配置。测试使用引擎解释器并禁用第三方插件自动发现，依赖外部数据、插件或其他 Python 环境的项目可能无法复现。只支持已有文件，拒改常见测试与配置路径。签名变化和其他业务风险须自行审查。代码预算以字符计算，整次修改最多 3 文件、12 块、120 行增删。VERIFIED 仅表示本轮检查通过。未找到测试或未复现故障时为 UNVERIFIED，策略拒绝或回归为 REJECTED，证据不足为 NEEDS_INPUT。
 
-历史版本位于提交 9938b76。demo、旧 PDF、tests/benchmark_project_v* 是历史材料，含答案提示，不作为盲测成绩。V6 替换了旧 LangGraph 主链、逐文件补测、自动回退和部分语义规则，保留原许可与历史。后续工作见阶段记录。
+## 配对评测
+
+以下命令依次验证六组人工构造的故障和参考补丁、向两个供应商发送三个合成任务、在人工审查后运行保存的补丁。第一步无需密钥。第二步会产生 API 用量。第三步会执行本地代码，请先检查 runs/trial 下的 JSON 文件中的 edits。
+
+~~~powershell
+.\.venv\Scripts\python.exe -m eval.paired audit
+.\.venv\Scripts\python.exe -m eval.paired generate --folder runs/trial --allow-api
+.\.venv\Scripts\python.exe -m eval.paired score --folder runs/trial --reviewed
+~~~
+
+每次实验使用新的空目录。生成阶段只接收可见测试日志和定位片段。评分阶段先检查可见测试，再追加独立断言。HIDDEN_FAILED 表示补丁通过了已有测试，却没有满足附加条件。普通 repair 命令不使用这组评测专用断言。
