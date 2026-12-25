@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import {spawn} from "node:child_process";
 import {randomBytes} from "node:crypto";
+import {Citation, Source, SourceSearch, checkSource, describe, openSource, pack, references} from "./sources";
 import {runtime} from "./medicClient";
 
 type Turn = { role: "assistant" | "user"; content: string };
@@ -45,6 +46,11 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     private view?:vscode.WebviewView;
     private provider="deepseek";
     private history:Turn[]=[];
+    private readonly search:SourceSearch;
+    private sources:Source[]=[];
+    private citations=new Map<Turn,Citation[]>();
+    private searching=false;
+    private keywords="";
     private selection="";
     private draft="";
     private partial="";
@@ -55,17 +61,20 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     constructor(private ctx:vscode.ExtensionContext, private send:Transport=stream,
         private confirm=async(provider:string,detail:string)=>
             await vscode.window.showWarningMessage("发送至 "+provider+"？可能产生费用，请检查下列对话和代码。",
-                {modal:true,detail},"发送")==="发送"){}
+                {modal:true,detail},"发送")==="发送"){this.search=new SourceSearch(ctx);}
 
     private render(){
         if(!this.ready){return;}
-        void this.view?.webview.postMessage({type:"state",provider:this.provider,history:this.history,
+        void this.view?.webview.postMessage({type:"state",provider:this.provider,
+            history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
+            sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match})),searching:this.searching,keywords:this.keywords,
             selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,busy:!!this.active});
     }
 
     private cancel(){
         const old=this.active;
         this.active=undefined;
+        this.searching=false;
         old?.abort();
         this.partial="";
     }
@@ -73,11 +82,12 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     private reset(){
         this.cancel();
         this.history=[];
+        this.citations.clear();this.sources=[];this.keywords="";
         this.selection="";
         this.draft="";
         this.note="";
     }
-    dispose(){this.reset();this.ready=false;this.view=undefined;}
+    dispose(){this.reset();this.search.dispose();this.ready=false;this.view=undefined;}
 
     resolveWebviewView(view:vscode.WebviewView){
         this.view=view;
@@ -113,6 +123,26 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         this.render();
     }
 
+    private async retrieve(text:string){
+        this.sources=[];
+        this.draft=text;
+        const q=this.keywords.trim()||text.trim();
+        if(!q){this.note="请先输入问题，建议包含函数名或英文关键词";this.render();return;}
+        const controller=new AbortController();
+        this.active=controller;this.searching=true;
+        this.note="正在本地检索…";this.render();
+        try{
+            const found=await this.search.lookup(q,controller.signal);
+            if(controller.signal.aborted){return;}
+            this.sources=found;
+            this.note=found.length?"已附加本轮片段，请检查后发送":"没有匹配的片段，请补充源码关键词";
+        }catch(e){
+            if(!controller.signal.aborted){this.note=e instanceof Error?e.message:"检索失败";}
+        }finally{
+            if(this.active===controller){this.active=undefined;this.searching=false;this.render();}
+        }
+    }
+
     async receive(m:any){
         if(!m || typeof m.type!=="string"){return;}
         if(m.type==="ready"){this.ready=true;this.render();return;}
@@ -121,17 +151,41 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             this.cancel();this.note="已停止，未完成的回答不会用于追问";this.render();return;
         }
         if(this.active){return;}
+        if(m.type==="keywords" && typeof m.text==="string"){this.keywords=m.text.slice(0,300);return;}
+        if(m.type==="lookup" && typeof m.text==="string" && m.text.length<=3000){
+            return this.retrieve(m.text);
+        }
+        if(m.type==="drop"){
+            this.sources=this.sources.filter(s=>s.id!==m.id);
+            this.note="已移除片段";this.render();return;
+        }
+        if(m.type==="discard"){
+            this.sources=[];this.note="已移除本轮仓库片段";this.render();return;
+        }
+        if(m.type==="open"){
+            const source=this.sources.find(s=>s.id===m.id) ??
+                [...this.citations.values()].flat().find(s=>s.id===m.id);
+            if(!source){return;}
+            try{await openSource(source);}
+            catch{this.note="引用已过期或文件不可用，请保存后重新检索";this.render();}
+            return;
+        }
         if(m.type==="draft" && typeof m.text==="string"){this.draft=m.text.slice(0,3000);return;}
         if(m.type==="attach"){return this.attach();}
         if(m.type==="remove"){this.selection="";this.note="";this.render();return;}
         if(m.type==="provider" && ["deepseek","gemini"].includes(m.value)){
-            if(m.value!==this.provider){this.history=[];this.provider=m.value;this.note="已切换模型服务并清空对话";}
+            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";}
             this.render();return;
         }
         if(m.type!=="ask" || typeof m.text!=="string" || !m.text.trim() || m.text.length>3000){return;}
         if(!vscode.workspace.isTrusted){this.note="请使用受信工作区";this.render();return;}
         this.draft=m.text;
-        const content=this.draft.trim()+(this.selection?"\n\n选中代码\n"+this.selection:"");
+        const question=this.draft.trim()+(this.selection?"\n\n选中代码\n"+this.selection:"");
+        const sources=this.sources.slice();
+        const content=question+pack(sources);
+        if(content.length>12000){
+            this.note="本轮超过 12000 字符，请移除部分片段或缩短选区";this.render();return;
+        }
         let last=this.history.slice(-4);
         while(last.length && last.reduce((n,x)=>n+x.content.length,content.length)>24000){last=last.slice(2);}
         const messages:Turn[]=[...last,{role:"user",content}];
@@ -143,6 +197,8 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             const allowed=await this.confirm(this.provider,detail);
             if(controller.signal.aborted){return;}
             if(!allowed){this.note="已取消，未发送";return;}
+            await Promise.all(sources.map(checkSource));
+            if(controller.signal.aborted){return;}
             this.note="正在回答";this.render();
             const model=await this.send(this.ctx,{provider:this.provider,messages},controller.signal,text=>{
                 if(controller.signal.aborted){return;}
@@ -151,8 +207,15 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             });
             if(controller.signal.aborted){return;}
             if(!this.partial.trim()){throw new Error("未收到回答");}
-            this.history=[...messages,{role:"assistant",content:this.partial}];
-            this.selection="";this.draft="";this.note=model+" · 仅保留最近三轮";
+            const reply:Turn={role:"assistant",content:this.partial};
+            this.history=[...last,{role:"user",content:question},reply];
+            for(const turn of this.citations.keys()){
+                if(!this.history.includes(turn)){this.citations.delete(turn);}
+            }
+            const refs=references(this.partial,sources);
+            if(refs.length){this.citations.set(reply,refs);}
+            this.sources=[];
+            this.selection="";this.keywords="";this.draft="";this.note=model+(sources.length?(refs.length?" · 已匹配 "+refs.length+" 处引用":" · 未匹配本轮引用"):" · 仅保留最近三轮");
         } catch(e){
             if(!controller.signal.aborted){this.note=e instanceof Error?e.message:"提问失败";}
         } finally {
@@ -177,9 +240,10 @@ function html(nonce:string,source:string,css:string,js:string){
         '<header><select id="provider" aria-label="服务商"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select>'+
         '<button id="clear">新对话</button></header>'+
         '<main id="thread" role="log"></main>'+
-        '<footer><div id="note" role="status"></div><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>'+
+        '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>'+
+        '<input id="keywords" maxlength="300" aria-label="本地检索词" placeholder="本地检索词（可选，如 delivery_fee）">'+
         '<textarea id="draft" aria-label="问题" rows="4" maxlength="3000" placeholder="询问代码或描述问题…"></textarea>'+
-        '<div class="actions"><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>'+
+        '<div class="actions"><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>'+
         '<button id="stop" hidden>停止</button><button id="ask">发送 ↵</button></div>'+
         '<small>只读 · 发送前确认 · Shift + Enter 换行</small></footer>'+
         '<script nonce="'+nonce+'" src="'+js+'"></script></body></html>';

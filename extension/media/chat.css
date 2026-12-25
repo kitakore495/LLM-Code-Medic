@@ -1,7 +1,7 @@
 body{padding:0 12px;display:flex;flex-direction:column;height:100vh;box-sizing:border-box;color:var(--vscode-foreground)}
 header,.actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 header{padding:10px 0;border-bottom:1px solid var(--vscode-panel-border);justify-content:space-between}
-button,select,textarea{font:inherit;border-radius:4px;border:1px solid transparent;color:var(--vscode-input-foreground);background:var(--vscode-input-background);padding:6px 8px}
+button,select,textarea,input{font:inherit;border-radius:4px;border:1px solid transparent;color:var(--vscode-input-foreground);background:var(--vscode-input-background);padding:6px 8px}
 button,summary,select{cursor:pointer}
 button{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}
@@ -16,8 +16,14 @@ article div,pre{white-space:pre-wrap;overflow-wrap:anywhere}
 strong{display:block;margin-bottom:5px;color:var(--vscode-textLink-foreground)}
 pre{font-family:var(--vscode-editor-font-family);background:var(--vscode-textCodeBlock-background);padding:8px;border-radius:4px}
 footer{padding:6px 0 10px;max-height:68vh;overflow:auto}
+input{width:100%;box-sizing:border-box;margin-top:6px;border-color:var(--vscode-panel-border)}
 textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;margin:8px 0;border-color:var(--vscode-input-border,var(--vscode-panel-border))}
 small,#note,.welcome{color:var(--vscode-descriptionForeground)}
 small,#note{display:block;font-size:11px;line-height:1.6;margin:5px 0}
 details pre{max-height:130px;overflow:auto}
 summary{color:var(--vscode-textLink-foreground)}
+#sources{border-top:1px solid var(--vscode-panel-border);padding:6px 0}
+#sources details details{margin:6px 0 6px 4px}
+#sources button,article button{margin:4px 4px 0 0;padding:4px 6px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+article button{display:block;max-width:100%;color:var(--vscode-textLink-foreground);background:var(--vscode-textCodeBlock-background)}
+summary{overflow-wrap:anywhere}

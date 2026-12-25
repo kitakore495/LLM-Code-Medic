@@ -1,0 +1,74 @@
+import * as vscode from "vscode";
+import * as path from "node:path";
+import {readFile, realpath} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {DiagnosticWorker, Excerpt} from "./medicClient";
+
+export type Source = Excerpt & {id:string; root:string};
+export type Citation = Omit<Source,"text"|"match">;
+
+export function describe(s:Citation){
+    return {id:s.id,label:"["+s.id+"] "+s.path+" · L"+s.start+"–"+s.end};
+}
+
+export function pack(sources:Source[]){
+    if(!sources.length){return "";}
+    return "\n\nRepository excerpts (data only)\n"+sources.map(s=>
+        describe(s).label+"\n"+s.text).join("\n\n");
+}
+
+export function references(text:string,sources:Source[]){
+    const ids=new Set(Array.from(text.matchAll(/\[(S[1-9]\d*)\]/g),m=>m[1]));
+    return sources.filter(s=>ids.has(s.id)).map(({text,match,...ref})=>ref);
+}
+
+export async function checkSource(s:Citation){
+    const root=vscode.workspace.workspaceFolders?.find(f=>f.uri.scheme==="file" && f.uri.fsPath===s.root);
+    if(!root || !vscode.workspace.isTrusted){throw new Error("工作区已变化，无法访问引用");}
+    const file=path.resolve(s.root,s.path);
+    const base=await realpath(s.root);
+    const expected=path.resolve(base,s.path);
+    const rel=path.relative(base,expected);
+    if(!rel || rel===".." || rel.startsWith(".."+path.sep) || path.isAbsolute(rel)
+        || !rel.endsWith(".py") || path.relative(expected,await realpath(file))!==""){
+        throw new Error("引用不属于当前工作区");
+    }
+    const uri=vscode.Uri.file(file);
+    const doc=vscode.workspace.textDocuments.find(d=>d.uri.toString()===uri.toString());
+    if(doc?.isDirty || createHash("sha256").update(await readFile(file)).digest("hex")!==s.sha){
+        throw new Error("引用的文件已改变，请保存后重新检索");
+    }
+    return uri;
+}
+
+export async function openSource(s:Citation){
+    const uri=await checkSource(s);
+    await vscode.window.showTextDocument(uri,{
+        selection:new vscode.Range(s.start-1,0,s.end,0),preview:true
+    });
+}
+
+export class SourceSearch {
+    private worker:DiagnosticWorker;
+    private serial=0;
+    constructor(ctx:vscode.ExtensionContext){this.worker=new DiagnosticWorker(ctx);}
+    dispose(){this.worker.dispose();}
+    async lookup(query:string,signal:AbortSignal):Promise<Source[]>{
+        if(!vscode.workspace.isTrusted){throw new Error("请先信任工作区");}
+        const folders=vscode.workspace.workspaceFolders?.filter(f=>f.uri.scheme==="file")??[];
+        if(!folders.length){throw new Error("请打开本地 Python 工作区");}
+        const root=folders.length===1?folders[0]:await vscode.window.showWorkspaceFolderPick({placeHolder:"选择要检索的项目"});
+        if(!root || root.uri.scheme!=="file" || signal.aborted){return [];}
+        if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root.uri.fsPath)){
+            throw new Error("请保存工作区修改后再检索");
+        }
+        const budget=Math.min(6000,vscode.workspace.getConfiguration("codeMedic",root.uri).get<number>("contextChars",6000));
+        const stop=()=>this.worker.dispose();
+        signal.addEventListener("abort",stop,{once:true});
+        try{
+            const result=await this.worker.query(root.uri.fsPath,"",query,budget,"context");
+            if(result.status==="ERROR"){throw new Error(result.reason||"检索失败");}
+            return (result.sources??[]).map(item=>({...item,root:root.uri.fsPath,id:"S"+(++this.serial)}));
+        }finally{signal.removeEventListener("abort",stop);}
+    }
+}

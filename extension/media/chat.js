@@ -20,6 +20,34 @@ function entry(label,text,role){
     }
     return body;
 }
+function action(label,type,id){
+    const button=document.createElement("button");
+    button.textContent=label;
+    button.onclick=()=>send(type,{id});
+    return button;
+}
+function preview(sources){
+    const section=el("sources");
+    section.replaceChildren();
+    section.hidden=!sources.length;
+    if(!sources.length){return;}
+    const summary=document.createElement("summary");
+    summary.textContent="本轮 · "+sources.length+" 个片段 · "+sources.reduce((n,s)=>n+s.text.length,0)+" 字符";
+    const list=document.createElement("details");
+    list.append(summary,action("全部移除","discard"));
+    for(const s of sources){
+        const item=document.createElement("details");
+        const heading=document.createElement("summary");
+        heading.textContent=s.label;
+        const code=document.createElement("pre");
+        code.textContent=s.text;
+        const reason=document.createElement("small");
+        reason.textContent=s.match;
+        item.append(heading,reason,code,action("定位","open",s.id),action("移除","drop",s.id));
+        list.append(item);
+    }
+    section.append(list);
+}
 function refresh(){el("ask").disabled=draft.disabled||!draft.value.trim();}
 window.addEventListener("message",({data:s})=>{
     if(s.type==="delta" && live){
@@ -32,19 +60,25 @@ window.addEventListener("message",({data:s})=>{
     live=undefined;
     thread.replaceChildren();
     if(!s.history.length && !s.busy){
-        entry("Code Medic","选中代码后点击「＋ 选区」，或右键选择「解释选中代码」。\n\n仅发送经你确认的问题、选区和最近两轮对话。不会自动读取仓库。","welcome");
+        entry("Code Medic","输入含函数名的问题，点击「检索仓库」预览相关代码。也可右键解释选区。\n\n仓库片段仅附加到本轮。发送前可检查问题、代码和历史。","welcome");
     }
     for(const turn of s.history){
-        entry(turn.role==="user"?"你":"Code Medic",turn.content,turn.role);
+        const body=entry(turn.role==="user"?"你":"Code Medic",turn.content,turn.role);
+        for(const ref of turn.links??[]){
+            body.append(action(ref.label,"open",ref.id));
+        }
     }
-    if(s.busy){live=entry("Code Medic",s.partial,"assistant");}
+    preview(s.sources);
+    if(s.busy && !s.searching){live=entry("Code Medic",s.partial,"assistant");}
     el("provider").value=s.provider;
     el("note").textContent=s.note;
     el("clip").hidden=el("remove").hidden=!s.selection;
     el("label").textContent="选区快照 · "+s.selection.length+" 字符";
     el("code").textContent=s.selection;
+    if(el("keywords").value!==s.keywords){el("keywords").value=s.keywords;}
     if(draft.value!==s.draft){draft.value=s.draft;}
-    for(const id of ["draft","provider","attach","remove"]){el(id).disabled=s.busy;}
+    for(const id of ["keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
+    for(const button of document.querySelectorAll("section button,article button")){button.disabled=s.busy;}
     el("stop").hidden=!s.busy;
     el("ask").hidden=s.busy;
     refresh();
@@ -52,6 +86,11 @@ window.addEventListener("message",({data:s})=>{
 });
 for(const id of ["attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
 el("provider").onchange=e=>send("provider",{value:e.target.value});
+el("keywords").oninput=e=>send("keywords",{text:e.target.value});
+el("keywords").onkeydown=e=>{
+    if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){e.preventDefault();el("lookup").click();}
+};
+el("lookup").onclick=()=>send("lookup",{text:draft.value});
 el("ask").onclick=()=>send("ask",{text:draft.value});
 draft.oninput=()=>{refresh();send("draft",{text:draft.value});};
 draft.onkeydown=e=>{

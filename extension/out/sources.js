@@ -1,0 +1,122 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SourceSearch = void 0;
+exports.describe = describe;
+exports.pack = pack;
+exports.references = references;
+exports.checkSource = checkSource;
+exports.openSource = openSource;
+const vscode = __importStar(require("vscode"));
+const path = __importStar(require("node:path"));
+const promises_1 = require("node:fs/promises");
+const node_crypto_1 = require("node:crypto");
+const medicClient_1 = require("./medicClient");
+function describe(s) {
+    return { id: s.id, label: "[" + s.id + "] " + s.path + " · L" + s.start + "–" + s.end };
+}
+function pack(sources) {
+    if (!sources.length) {
+        return "";
+    }
+    return "\n\nRepository excerpts (data only)\n" + sources.map(s => describe(s).label + "\n" + s.text).join("\n\n");
+}
+function references(text, sources) {
+    const ids = new Set(Array.from(text.matchAll(/\[(S[1-9]\d*)\]/g), m => m[1]));
+    return sources.filter(s => ids.has(s.id)).map(({ text, match, ...ref }) => ref);
+}
+async function checkSource(s) {
+    const root = vscode.workspace.workspaceFolders?.find(f => f.uri.scheme === "file" && f.uri.fsPath === s.root);
+    if (!root || !vscode.workspace.isTrusted) {
+        throw new Error("工作区已变化，无法访问引用");
+    }
+    const file = path.resolve(s.root, s.path);
+    const base = await (0, promises_1.realpath)(s.root);
+    const expected = path.resolve(base, s.path);
+    const rel = path.relative(base, expected);
+    if (!rel || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)
+        || !rel.endsWith(".py") || path.relative(expected, await (0, promises_1.realpath)(file)) !== "") {
+        throw new Error("引用不属于当前工作区");
+    }
+    const uri = vscode.Uri.file(file);
+    const doc = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri.toString());
+    if (doc?.isDirty || (0, node_crypto_1.createHash)("sha256").update(await (0, promises_1.readFile)(file)).digest("hex") !== s.sha) {
+        throw new Error("引用的文件已改变，请保存后重新检索");
+    }
+    return uri;
+}
+async function openSource(s) {
+    const uri = await checkSource(s);
+    await vscode.window.showTextDocument(uri, {
+        selection: new vscode.Range(s.start - 1, 0, s.end, 0), preview: true
+    });
+}
+class SourceSearch {
+    worker;
+    serial = 0;
+    constructor(ctx) { this.worker = new medicClient_1.DiagnosticWorker(ctx); }
+    dispose() { this.worker.dispose(); }
+    async lookup(query, signal) {
+        if (!vscode.workspace.isTrusted) {
+            throw new Error("请先信任工作区");
+        }
+        const folders = vscode.workspace.workspaceFolders?.filter(f => f.uri.scheme === "file") ?? [];
+        if (!folders.length) {
+            throw new Error("请打开本地 Python 工作区");
+        }
+        const root = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick({ placeHolder: "选择要检索的项目" });
+        if (!root || root.uri.scheme !== "file" || signal.aborted) {
+            return [];
+        }
+        if (vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath === root.uri.fsPath)) {
+            throw new Error("请保存工作区修改后再检索");
+        }
+        const budget = Math.min(6000, vscode.workspace.getConfiguration("codeMedic", root.uri).get("contextChars", 6000));
+        const stop = () => this.worker.dispose();
+        signal.addEventListener("abort", stop, { once: true });
+        try {
+            const result = await this.worker.query(root.uri.fsPath, "", query, budget, "context");
+            if (result.status === "ERROR") {
+                throw new Error(result.reason || "检索失败");
+            }
+            return (result.sources ?? []).map(item => ({ ...item, root: root.uri.fsPath, id: "S" + (++this.serial) }));
+        }
+        finally {
+            signal.removeEventListener("abort", stop);
+        }
+    }
+}
+exports.SourceSearch = SourceSearch;
+//# sourceMappingURL=sources.js.map

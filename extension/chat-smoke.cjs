@@ -6,9 +6,12 @@ const {Chat}=require("./out/chat");
 exports.run=async function(editor){
     const requests=[];
     let approve=false,block=false,release;
-    const chat=new Chat({extensionUri:vscode.Uri.file(__dirname)},async(_,req,signal,delta)=>{
+    const chat=new Chat({extensionPath:__dirname,extensionUri:vscode.Uri.file(__dirname)},async(_,req,signal,delta)=>{
         requests.push(req);
         delta("片段");
+        if(req.messages.at(-1).content.includes("Repository excerpts")){
+            delta("[S1] [S1] [S99999]");
+        }
         if(block){await new Promise(resolve=>release=resolve);}
         delta("<b>unsafe</b>");
         return "test-model";
@@ -47,6 +50,40 @@ exports.run=async function(editor){
         assert.equal(chat.partial,"");
         await chat.receive({type:"clear"});
         assert.equal(chat.draft,"");
+        block=false;
+        await chat.receive({type:"keywords",text:"delivery_fee quote receipt"});
+        const question="满额时订单价格和收据是否一致？";
+        await chat.receive({type:"lookup",text:question});
+        assert.ok(chat.sources.length>=3,chat.note);
+        assert.equal(chat.draft,question);
+        const first=chat.sources[0],last=chat.sources.at(-1);
+        await chat.receive({type:"drop",id:last.id});
+        await chat.receive({type:"ask",text:question});
+        const sent=requests.at(-1).messages.at(-1).content;
+        assert.ok(sent.includes(first.path) && !sent.includes(last.path));
+        assert.ok(!sent.includes(first.root));
+        assert.equal(chat.sources.length,0);
+        const links=chat.citations.get(chat.history.at(-1));
+        assert.equal(links.length,1);
+        assert.equal(links[0].id,first.id);
+        await chat.receive({type:"open",id:first.id});
+        assert.equal(vscode.window.activeTextEditor.document.uri.fsPath,
+            require("node:path").resolve(first.root,first.path));
+        await chat.receive({type:"ask",text:"请简述"});
+        assert.ok(!JSON.stringify(requests.at(-1)).includes("Repository excerpts"));
+        await chat.receive({type:"clear"});
+        await chat.receive({type:"lookup",text:"delivery_fee"});
+        const file=require("node:path").resolve(first.root,first.path);
+        const fs=require("node:fs");
+        const original=fs.readFileSync(file);
+        const count=requests.length;
+        try{
+            fs.appendFileSync(file,"\n# stale context\n");
+            await chat.receive({type:"ask",text:question});
+            assert.equal(requests.length,count);
+            assert.ok(chat.note.includes("改变"),chat.note);
+        }finally{fs.writeFileSync(file,original);}
+        console.log("MEDIC_SOURCES_OK: preview remove citation jump history stale");
         console.log("MEDIC_CHAT_OK: ready selection consent history switch stop");
     } finally {
         clearTimeout(timer);

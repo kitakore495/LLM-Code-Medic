@@ -6,7 +6,11 @@ export interface Change {
     path: string; before: string; after: string; text: string; warnings: string[];
 }
 export interface Check { snapshot?:string; cases: Record<string, string>; }
+export interface Excerpt {
+    path:string; start:number; end:number; sha:string; text:string; match:string;
+}
 export interface Result {
+    sources?:Excerpt[];
     status: string; snapshot?:string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
     index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
