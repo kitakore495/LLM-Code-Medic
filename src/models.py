@@ -19,6 +19,10 @@ If evidence is insufficient, return {"edits":[],"reason":"why"} instead of guess
 
 
 def generate(provider, payload):
+    return request_json(provider, payload, SYSTEM)
+
+
+def request_json(provider, payload, system):
     base, default = DEFAULTS[provider]
     prefix = provider.upper()
     if provider == "deepseek" and os.getenv("DEEPSEEK_API_BASE", "").rstrip("/") not in {
@@ -32,7 +36,10 @@ def generate(provider, payload):
     if not key:
         raise ValueError(f"缺少 {prefix}_API_KEY")
     prompt = json.dumps(payload, ensure_ascii=False)
-    if SECRET.search(prompt) or key in prompt:
+    if SECRET.search(prompt) or any(
+        os.getenv(p.upper() + "_API_KEY") and os.environ[p.upper() + "_API_KEY"] in prompt
+        for p in DEFAULTS
+    ):
         raise ValueError("疑似敏感信息，已阻止上传")
     effort = os.getenv("MEDIC_GEMINI_EFFORT", "default") if provider == "gemini" else "default"
     if effort not in {"default", "low", "medium", "high"}:
@@ -46,7 +53,7 @@ def generate(provider, payload):
             json={
                 "model": model,
                 "messages": [
-                    {"role": "system", "content": SYSTEM},
+                    {"role": "system", "content": system},
                     {"role": "user", "content": prompt},
                 ],
                 "response_format": {"type": "json_object"},

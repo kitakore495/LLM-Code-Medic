@@ -8,12 +8,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from .engine import diagnose, repair
+from .suggest import suggest
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["diagnose", "repair"])
-    parser.add_argument("root", type=Path)
+    parser.add_argument("action", choices=["diagnose", "repair", "suggest"])
+    parser.add_argument("root", type=Path, nargs="?")
+    parser.add_argument("--send-description", action="store_true")
     parser.add_argument("--error", default="")
     parser.add_argument("--stdin", action="store_true")
     parser.add_argument("--focus", default="")
@@ -35,6 +37,23 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     try:
         error = sys.stdin.buffer.read(12000).decode() if args.stdin else args.error
+        if args.action == "suggest":
+            if (
+                args.root
+                or not args.send_description
+                or not args.provider
+                or args.report
+                or args.focus
+            ):
+                raise ValueError(
+                    "检索词建议仅接受描述，请指定 --provider 和 --send-description，省略项目路径"
+                )
+            load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+            groups, meta = suggest(args.provider, [error])
+            print(json.dumps({"status": "SUGGESTED", "terms": groups[0], "meta": meta}))
+            return 0
+        if args.root is None:
+            raise ValueError("需要项目目录")
         if args.action == "diagnose":
             data = diagnose(args.root, error, args.variant, args.focus, args.budget)
         else:

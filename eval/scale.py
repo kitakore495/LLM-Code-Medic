@@ -111,6 +111,26 @@ DESCRIPTIONS = {
     "protocol": "test teardown report after setup and call",
     "package": "resolve package root and module name for imports",
 }
+# Harder paraphrases written after development. They use the same source
+# targets, so this is a sensitivity check, not an independent test set.
+PARAPHRASES = {
+    "serialize": "the endpoint returned an object whose fields have the wrong types",
+    "dependency": "how are injected services prepared for the handler",
+    "field": "turn a typed argument into something pydantic can validate",
+    "body": "posted data is missing a mandatory attribute",
+    "url": "the number after the hostname is out of range",
+    "request": "attach a local document to an outgoing post",
+    "send": "which coroutine hands the outgoing message to the network layer",
+    "content": "posting a dictionary containing accented characters",
+    "import": "collecting two modules with identical filenames breaks discovery",
+    "fixture": "what executes the user's setup callback before a test",
+    "protocol": "where are cleanup failures recorded after a test finishes",
+    "package": "infer the dotted name of a source file on disk",
+    "cookie": "make the browser remember a session only over https",
+    "disconnect": "has the peer closed the connection already",
+    "static": "prevent access outside the directory of public assets",
+    "socket": "read a string from an open bidirectional channel",
+}
 PRIMARY = tuple(SUITES)
 SUITES["starlette"] = (
     "starlette",
@@ -162,13 +182,17 @@ def source(name):
     return files, cases
 
 
-def evaluate(name, budgets, variants, descriptions=False):
+def evaluate(name, budgets, variants, descriptions=False, paraphrases=False, suggestions=None):
     files, cases = source(name)
     revision = digest(json.dumps(files, sort_keys=True))
     for variant in variants:
         index = RepositoryIndex()
         for task, query, gold in cases:
-            if descriptions:
+            if suggestions is not None:
+                query = " ".join(suggestions[task])
+            elif paraphrases:
+                query = PARAPHRASES[task]
+            elif descriptions:
                 query = DESCRIPTIONS.get(task, query)
             for budget in budgets:
                 t = perf_counter()
@@ -179,7 +203,7 @@ def evaluate(name, budgets, variants, descriptions=False):
                         budget=budget,
                         description=variant in ("symptom", "function", "expanded"),
                         local_calls=variant != "function",
-                        adaptive=variant != "expanded",
+                        adaptive=variant == "symptom",
                     )
                     if variant == "rerank":
                         blocks = context(files, rows, query, budget)
@@ -203,7 +227,11 @@ def evaluate(name, budgets, variants, descriptions=False):
                     "snapshot": revision,
                     "task": task,
                     "query": query,
-                    "mode": "description" if descriptions else "symbol",
+                    "mode": "paraphrase"
+                    if paraphrases
+                    else "description"
+                    if descriptions
+                    else "symbol",
                     "variant": variant,
                     "budget": budget,
                     "chars": n,
@@ -234,8 +262,10 @@ if __name__ == "__main__":
         default=["graph", "rerank", "focused"],
     )
     parser.add_argument("--budgets", type=int, nargs="+", default=[2000, 6000, 12000])
-    parser.add_argument("--descriptions", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--descriptions", action="store_true")
+    mode.add_argument("--paraphrases", action="store_true")
     args = parser.parse_args()
-    for name in SUITES if args.descriptions else PRIMARY:
-        for row in evaluate(name, args.budgets, args.variants, args.descriptions):
+    for name in SUITES if args.descriptions or args.paraphrases else PRIMARY:
+        for row in evaluate(name, args.budgets, args.variants, args.descriptions, args.paraphrases):
             print(json.dumps(row), flush=True)

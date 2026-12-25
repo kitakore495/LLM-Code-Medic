@@ -106,7 +106,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         const focus = target && target.fsPath.endsWith(".py") && vscode.workspace.getWorkspaceFolder(target) === folder ?
             path.relative(root, target.fsPath).split(path.sep).join("/") : "";
         const repair = action === "fix";
-        const describe = action === "symptom";
+        const describe = action === "symptom" || action === "suggest";
         const budget = vscode.workspace.getConfiguration("codeMedic", folder.uri).get("contextChars", 12000);
         const args = ["repair", root, "--focus", focus, "--budget", String(budget)];
         if (vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri) === folder)) {
@@ -115,11 +115,33 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         const editor = vscode.window.activeTextEditor;
         const selection = editor && editor.document.uri.toString() === target?.toString() &&
             !editor.selection.isEmpty ? editor.document.getText(editor.selection).slice(0, 6000) : "";
-        const error = !repair && !describe && selection ? selection : await dialogs.showInputBox({
+        let error = !repair && !describe && selection ? selection : await dialogs.showInputBox({
             prompt: describe ? "描述故障，尽量使用源码语言，例如 delivery fee for free orders" : "输入报错或符号名。修复模式会运行 pytest", value: describe ? "" : focus
         });
         if (error === undefined) {
             return;
+        }
+        if (action === "suggest") {
+            if (!error.trim() || error.length > 500) {
+                throw new Error("请输入 1 到 500 个字符");
+            }
+            const provider = await dialogs.showQuickPick(["deepseek", "gemini"], { title: "选择检索词建议服务" });
+            if (!provider) {
+                return;
+            }
+            const description = error;
+            const consent = await dialogs.showWarningMessage("仅向 " + provider + " 发送下方描述以生成英文检索词。请检查敏感内容，可能产生费用。", { modal: true, detail: description }, "发送描述");
+            if (consent !== "发送描述") {
+                return;
+            }
+            const suggested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "获取检索词" }, () => (0, medicClient_1.run)(ctx, ["suggest", "--provider", provider, "--send-description"], description));
+            if (!suggested.terms?.length) {
+                throw new Error(suggested.reason ?? "未获得检索词");
+            }
+            error = await dialogs.showInputBox({ prompt: "确认或修改检索词，接下来仅在本地搜索", value: suggested.terms.join(" ") });
+            if (!error?.trim()) {
+                return;
+            }
         }
         if (repair) {
             const provider = await dialogs.showQuickPick(["replay", "deepseek", "gemini"], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
@@ -139,8 +161,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 args.push("--provider", provider);
             }
         }
+        const query = error;
         view.state(repair ? "正在验证补丁" : "正在建立索引");
-        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, () => repair ? (0, medicClient_1.run)(ctx, args, error) : worker.query(root, focus, error, budget, describe ? "symptom" : "focused"));
+        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, () => repair ? (0, medicClient_1.run)(ctx, args, query) : worker.query(root, focus, query, budget, describe ? "symptom" : "focused"));
         view.show(root, result);
         if (id === "llm-code-medic") {
             await vscode.commands.executeCommand("medic.evidence.focus").then(undefined, () => undefined);
@@ -215,7 +238,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             view.mark("已放弃，未写入");
         }
     }
-    for (const action of ["fix", "diagnose", "symptom", "undo"]) {
+    for (const action of ["fix", "diagnose", "symptom", "suggest", "undo"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id + "." + action, async (uri) => {
             if (busy) {
                 return;

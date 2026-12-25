@@ -17,6 +17,7 @@
         "Other"
     ],
     "activationEvents": [
+        "onCommand:llm-code-medic.suggest",
         "onCommand:llm-code-medic.symptom",
         "onCommand:llm-code-medic.fix",
         "onCommand:llm-code-medic.diagnose",
@@ -26,6 +27,11 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {
+                "command": "llm-code-medic.suggest",
+                "title": "Code Medic: 在线建议英文检索词并本地查找",
+                "icon": "$(lightbulb)"
+            },
             {
                 "command": "llm-code-medic.symptom",
                 "title": "Code Medic: 按故障描述查找代码",

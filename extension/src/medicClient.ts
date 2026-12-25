@@ -7,7 +7,7 @@ export interface Change {
 }
 export interface Check { cases: Record<string, string>; }
 export interface Result {
-    status: string; reason?: string; changes?: Change[]; baseline?: Check;
+    status: string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
     index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
