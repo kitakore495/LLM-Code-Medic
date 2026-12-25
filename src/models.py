@@ -47,7 +47,7 @@ def connection(provider, prompt):
     return base, key, model, effort, option
 
 
-def request_json(provider, payload, system):
+def request_json(provider, payload, system, *, max_tokens=2500, timeout=60):
     prompt = json.dumps(payload, ensure_ascii=False)
     base, key, model, effort, option = connection(provider, prompt)
     start = monotonic()
@@ -62,10 +62,10 @@ def request_json(provider, payload, system):
                     {"role": "user", "content": prompt},
                 ],
                 "response_format": {"type": "json_object"},
-                "max_tokens": 2500,
+                "max_tokens": max_tokens,
                 **option,
             },
-            timeout=60,
+            timeout=timeout,
         )
         res.raise_for_status()
         data = res.json()

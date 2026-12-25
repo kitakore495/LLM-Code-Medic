@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python fault localization and test-verified patch review",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -17,6 +17,7 @@
         "Other"
     ],
     "activationEvents": [
+        "onLanguage:python",
         "onCommand:llm-code-medic.suggest",
         "onCommand:llm-code-medic.symptom",
         "onCommand:llm-code-medic.fix",
@@ -28,6 +29,11 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {
+                "command": "llm-code-medic.inline",
+                "title": "Code Medic: 请求一次在线行内补全",
+                "enablement": "editorLangId == python && resourceScheme == file && isWorkspaceTrusted"
+            },
             {
                 "command": "llm-code-medic.explain",
                 "title": "Code Medic: 解释选中代码"
@@ -148,6 +154,12 @@
                     "type": "boolean",
                     "default": false,
                     "description": "在新副本复测原始故障与通过测试的候选。"
+                },
+                "codeMedic.inlineLocal": {
+                    "type": "boolean",
+                    "scope": "application",
+                    "default": true,
+                    "description": "在可信 Python 工作区根据当前文件中的相似代码自动提供行尾补全。仅本地运行。"
                 },
                 "codeMedic.contextChars": {
                     "type": "integer",
