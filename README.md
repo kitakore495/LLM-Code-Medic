@@ -1,8 +1,8 @@
-# LLM Code Medic · V6.6 开发版
+# LLM Code Medic · V6.7 开发版
 
-适用于可信 Python 项目的 VS Code 编程助手，支持跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
+适用于可信 Python 项目的 VS Code 编程助手，支持自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
-[VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
+[试用加急配送功能编辑](extension/README.md#用自然语言修改多个文件) · [VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
 
 ## Windows 快速开始
 
@@ -179,3 +179,16 @@ python -m eval.feedback combine --folder runs/study --reviewed
 激活虚拟环境后运行 python -m eval.qa，离线查看两个固定合成项目的请求摘要、编号和相对文件名。添加 --allow-api 会分别发送入口文件和跨文件上下文，默认每家四次请求。添加 --linked 改为只运行附带导入关系的组，每家两次。可加 --provider deepseek 或 --provider gemini 限制供应商。联网命令可能计费，只发送 eval/qa.py 内置的合成示例。
 
 评分字段 all_required_cited 检查每个必要文件是否都有独立的方括号编号，all_required_linkable 还识别单独的 S1 和并列编号。两者均不判断结论真伪。需另行核对发票金额是否为 112、路由结果是否为 cedar。仅给出入口时，缺失被调函数实现，说明信息不足是合理行为。
+
+## 功能编辑与验收
+
+对原本能通过 pytest 的项目，可从聊天侧栏检索代码，点击「生成修改」。Enter 仍只提问。模型只接收本次需求和确认过的仓库片段，验收样例留在本机。生成阶段不运行目标项目。先审查全部 Diff，再决定是否在临时副本执行测试，最后单独确认应用。副本沿用本机权限，只在信任项目和补丁时执行。
+
+原测试至少要有一条通过，修改后测试节点与结果必须保持一致。未提供样例时，REGRESSION_PASSED 只表示通过回归检查。有样例时，原版须至少失败一条，候选须全部通过才会得到 VERIFIED。样例无法区分新旧行为或执行环境异常时，请检查验证详情。通过只覆盖实际测试的行为。
+
+离线执行 `python -m eval.feature audit` 可对照完整补丁与漏改配送标签的补丁，分别运行有无验收样例的四种组合。复现在线生成需配置两个供应商的密钥，以下第一步会发送示例并可能计费。请逐一检查输出 JSON 的 edits，确认可以在本机执行后再运行第二步。
+
+```powershell
+python -m eval.feature generate --folder runs/feature67 --allow-api
+python -m eval.feature score --folder runs/feature67 --reviewed
+```

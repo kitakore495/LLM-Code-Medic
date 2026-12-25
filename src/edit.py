@@ -22,6 +22,12 @@ or run commands. If insufficient, return {"edits":[]}."""
 HARNESS = "test_medic_acceptance.py"
 
 
+def sensitive(text):
+    return SECRET.search(text) or re.search(
+        r"""(?i)\b(?:api[_-]?key|password|secret|access_token)['"]?\s*[:=]\s*\S+""", text
+    )
+
+
 def excerpts(files, refs):
     if not isinstance(refs, list) or not 1 <= len(refs) <= 12:
         raise ValueError("请先检索并选择 1 到 12 个仓库片段")
@@ -41,7 +47,7 @@ def excerpts(files, refs):
         lines = files[path].splitlines(True)
         if type(start) is not int or type(end) is not int or not 1 <= start <= end <= len(lines):
             raise ValueError("片段行号无效")
-        if SECRET.search(files[path]):
+        if sensitive(files[path]):
             raise ValueError("来源可能含凭证")
         blocks.append(
             {
@@ -67,7 +73,7 @@ def contract(files, checks):
         raise ValueError("最多 8 条短验收样例")
     if checks and any(p.lower() == HARNESS for p in files):
         raise ValueError("验收测试文件名冲突")
-    lines = ["from importlib import import_module", "import json"]
+    lines = ["from importlib import import_module", "from pathlib import Path", "import json"]
     for i, row in enumerate(checks):
         if not isinstance(row, list) or len(row) != 3:
             raise ValueError("验收格式为 [模块.函数, 参数数组, 预期值]")
@@ -80,12 +86,16 @@ def contract(files, checks):
             raise ValueError("请指定项目内的公开函数和位置参数")
         module, fn = target.rsplit(".", 1)
         source = module.replace(".", "/") + ".py"
-        if not any(p in files and editable(p) for p in (source, "src/" + source)):
+        paths = [p for p in (source, "src/" + source) if p in files and editable(p)]
+        if len(paths) != 1:
             raise ValueError("验收目标必须来自项目源码")
         lines.extend(
             [
+                f"module_{i} = import_module({module!r})",
+                f"if Path(module_{i}.__file__).resolve() != Path(__file__).resolve().parent / {paths[0]!r}:",
+                "    raise ImportError('Acceptance target resolved outside selected source')",
                 f"def test_requirement_{i}():",
-                f"    result = getattr(import_module({module!r}), {fn!r})(*{args!r})",
+                f"    result = getattr(module_{i}, {fn!r})(*{args!r})",
                 f"    assert json.dumps(result, sort_keys=True, allow_nan=False) == {json.dumps(expected, sort_keys=True, allow_nan=False)!r}",
             ]
         )
@@ -94,7 +104,7 @@ def contract(files, checks):
 
 def propose(root, request, provider=None, replay=None):
     task = request["task"]
-    if not isinstance(task, str) or not task.strip() or len(task) > 3000 or SECRET.search(task):
+    if not isinstance(task, str) or not task.strip() or len(task) > 3000 or sensitive(task):
         raise ValueError("需求为空、过长或疑似含有凭证")
     files = snapshot(root)
     blocks = excerpts(files, request["sources"])
