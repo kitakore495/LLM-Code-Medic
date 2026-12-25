@@ -40,7 +40,9 @@ def analyze(path, text, sha, namespace):
         return entry
     bind_edges(path, tree, namespace, "graph", lambda *args: entry.links.append(args))
 
-    def visit(node, scope):
+    stack = [(tree, ())]
+    while stack:
+        node, scope = stack.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             scope = (*scope, node.name)
             entry.definitions[node.name.lower()].append((node.lineno, ".".join(scope)))
@@ -49,10 +51,7 @@ def analyze(path, text, sha, namespace):
             name = getattr(func, "id", None) or getattr(func, "attr", None)
             if name:
                 entry.calls[name.lower()].append(node.lineno)
-        for child in ast.iter_child_nodes(node):
-            visit(child, scope)
-
-    visit(tree, ())
+        stack.extend((child, scope) for child in ast.iter_child_nodes(node))
     return entry
 
 
@@ -151,7 +150,10 @@ class RepositoryIndex:
                     points.append((3, n, "call " + term))
             if not points and p == focus:
                 points = [(4, 1, "focus")]
-            anchors[p] = sorted(points)
+            distinct = {}
+            for point in sorted(points):
+                distinct.setdefault(point[1], point)
+            anchors[p] = list(distinct.values())
             evidence = max(
                 (
                     1 if t == 0 else 0.95 if t == 1 else 0.76 if t == 2 else 0.25
@@ -167,15 +169,15 @@ class RepositoryIndex:
             points = anchors[path]
             rows.append(
                 {
-                    'path': path,
-                    'score': round(0.75 * seed + 0.25 * gain, 6),
-                    'lexical': round(scores[path] / top, 4),
-                    'frame': path in hits,
-                    'definition': any(t in (1, 2) for t, _, _ in points),
-                    'reason': why,
-                    'editable': editable(path),
-                    'line': points[0][1] if points else 1,
-                    'match': points[0][2] if points else "dependency" if why else "lexical",
+                    "path": path,
+                    "score": round(0.75 * seed + 0.25 * gain, 6),
+                    "lexical": round(scores[path] / top, 4),
+                    "frame": path in hits,
+                    "definition": any(t in (1, 2) for t, _, _ in points),
+                    "reason": why,
+                    "editable": editable(path),
+                    "line": points[0][1] if points else 1,
+                    "match": points[0][2] if points else "dependency" if why else "lexical",
                 }
             )
         return sorted(rows, key=lambda r: (-r["score"], r["path"])), anchors

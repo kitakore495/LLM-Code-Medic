@@ -56,7 +56,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             if(!undo.length) {throw new Error("本次会话没有可撤销的补丁");}
             return apply(undo,true);
         }
-        const target=uri ?? vscode.window.activeTextEditor?.document.uri;
+        const target=uri?.fsPath ? uri : vscode.window.activeTextEditor?.document.uri;
         const folder=(target && vscode.workspace.getWorkspaceFolder(target)) ?? vscode.workspace.workspaceFolders?.[0];
         if(!folder || folder.uri.scheme!=="file") {throw new Error("请先打开本地 Python 项目");}
         const root=folder.uri.fsPath;

@@ -127,8 +127,10 @@ def evaluate(name, budgets, variants):
         for task, query, gold in cases:
             for budget in budgets:
                 t = perf_counter()
-                if variant == "focused":
+                if variant in ("focused", "rerank"):
                     rows, blocks, stats = index.retrieve(files, query, budget=budget)
+                    if variant == "rerank":
+                        blocks = context(files, rows, query, budget)
                 else:
                     rows = rank(files, query, variant)
                     blocks = context(files, rows, query, budget)
@@ -155,6 +157,15 @@ def evaluate(name, budgets, variants):
                     "hits": sum(found),
                     "targets": len(gold),
                     "complete": all(found),
+                    "surround": all(
+                        any(
+                            b["path"] == p
+                            and b["start"] <= max(1, line - 2)
+                            and b["end"] >= min(line + 2, len(files[p].splitlines()))
+                            for b in blocks
+                        )
+                        for p, line in gold
+                    ),
                     "elapsed_ms": round(1000 * elapsed, 2),
                     "reparsed": stats["reparsed"],
                 }
@@ -162,7 +173,12 @@ def evaluate(name, budgets, variants):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", default=["graph", "focused"])
+    parser.add_argument(
+        "--variants",
+        nargs="+",
+        choices=["graph", "rerank", "focused"],
+        default=["graph", "rerank", "focused"],
+    )
     parser.add_argument("--budgets", type=int, nargs="+", default=[2000, 6000, 12000])
     args = parser.parse_args()
     for name in SUITES:

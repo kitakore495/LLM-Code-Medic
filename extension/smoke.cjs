@@ -7,15 +7,28 @@ const {register} = require("./out/commands/fix");
 exports.run = async function() {
     const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-checkout");
+    if (vscode.version) {
+        const extension = vscode.extensions.getExtension("kitakore.llm-code-medic");
+        assert.ok(extension);
+        await extension.activate();
+        await vscode.commands.executeCommand("medic.evidence.focus");
+    }
     const items = ["rates","receipt"].map(n=>vscode.Uri.file(path.join(root,"shop",n+".py")));
     const originals = items.map(uri=>fs.readFileSync(uri.fsPath,"utf8"));
     const ctx={extensionPath:__dirname,subscriptions:[]};
-    let confirm="放弃", errors=[];
+    let confirm="放弃", errors=[], interfere=false;
     const view=register(ctx,{
         showInputBox:async()=>"threshold",
         showQuickPick:async()=>"replay",
         showWarningMessage:async()=>"继续",
-        showInformationMessage:async()=>confirm,
+        showInformationMessage:async(message,...actions)=>{
+            if(interfere && actions.length){
+                const edit=new vscode.WorkspaceEdit();
+                edit.insert(items[1],new vscode.Position(0,0),"# local edit\n");
+                assert.ok(await vscode.workspace.applyEdit(edit));
+            }
+            return confirm;
+        },
         showErrorMessage:(err)=>errors.push(err)
     },"medic-test");
     const command = action=>vscode.commands.executeCommand("medic-test."+action,items[0]);
@@ -27,6 +40,12 @@ exports.run = async function() {
     const jump=group.children[0].item.command;
     assert.equal(jump.command,"vscode.open");
     assert.ok(jump.arguments[1].selection.start.line>=0);
+    if(vscode.version){
+        await vscode.commands.executeCommand(jump.command,...jump.arguments);
+        const editor=vscode.window.activeTextEditor;
+        assert.equal(editor.document.uri.fsPath,jump.arguments[0].fsPath);
+        assert.equal(editor.selection.start.line,jump.arguments[1].selection.start.line);
+    }
     await command("diagnose");
     assert.ok(view.getChildren().some(n=>n.item.description?.includes("重建 0")));
     await command("fix");
@@ -39,6 +58,20 @@ exports.run = async function() {
     await command("undo");
     assert.deepEqual(errors,[]);
     assert.deepEqual(await read(), originals);
+    if(vscode.version){
+        for(const uri of items){
+            const doc=await vscode.workspace.openTextDocument(uri);
+            if(doc.isDirty) assert.ok(await doc.save());
+        }
+        interfere=true;
+        await command("fix");
+        assert.equal(errors.length,1);
+        assert.match(errors[0],/文件已改变/);
+        const [first,second]=await read();
+        assert.equal(first,originals[0]);
+        assert.equal(second.replace(/\r\n/g,"\n"),"# local edit\n"+originals[1].replace(/\r\n/g,"\n"));
+        console.log("MEDIC_CONFLICT_OK");
+    }
     for(const d of ctx.subscriptions)d.dispose();
     console.log("MEDIC_COMMANDS_OK: diagnose, cancel, apply, undo");
 };

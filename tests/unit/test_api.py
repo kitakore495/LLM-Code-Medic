@@ -24,6 +24,15 @@ def test_api_readonly(api):
     data = {"error_message": "receipt"}
     response = api.post("/diagnose", headers=headers, json=data)
     assert response.json()["status"] == "LOCATED"
+    assert response.json()["variant"] == "focused"
+    for limit in (0, 48001):
+        assert (
+            api.post("/diagnose", headers=headers, json={**data, "budget": limit}).status_code
+            == 422
+        )
+    limited = api.post("/diagnose", headers=headers, json={**data, "budget": 80}).json()
+    assert limited["code_chars"] <= 80
+    assert limited["index"]["reparsed"] == 0
     assert (
         api.post("/diagnose", headers=headers, json={**data, "repo_root": "."}).status_code == 422
     )

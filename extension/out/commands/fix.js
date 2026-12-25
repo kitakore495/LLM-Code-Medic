@@ -97,7 +97,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
             return apply(undo, true);
         }
-        const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+        const target = uri?.fsPath ? uri : vscode.window.activeTextEditor?.document.uri;
         const folder = (target && vscode.workspace.getWorkspaceFolder(target)) ?? vscode.workspace.workspaceFolders?.[0];
         if (!folder || folder.uri.scheme !== "file") {
             throw new Error("请先打开本地 Python 项目");

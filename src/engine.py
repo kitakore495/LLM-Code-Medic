@@ -131,6 +131,8 @@ def repair(
     focus="",
     attempts=1,
 ):
+    if not 1 <= budget <= MAX_BUDGET:
+        raise ValueError("字符预算超出范围")
     if not trusted:
         raise ValueError("需要明确确认可信项目")
     if (provider is None) == (replay is None) or (
