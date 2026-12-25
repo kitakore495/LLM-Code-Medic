@@ -1,7 +1,8 @@
 const vscode=require("vscode");
 const assert=require("node:assert/strict");
 const path=require("node:path");
-const {registerInline,localTail}=require("./out/inline");
+const {registerInline}=require("./out/inline");
+const {localTail}=require("./out/localTail");
 
 exports.run=async()=>{
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
@@ -44,7 +45,8 @@ exports.run=async()=>{
     try{
         assert.equal(localTail(["if a:","    return 12","    return 42","if a:","    retu"],4),"rn 12");
         assert.equal(localTail(["password='demo'","pass"],1),"");
-        await set("def a():\n    return 42\n\ndef b():\n    retu");
+        assert.equal(localTail(["return 1","return 2","retu"],2,true,true),"");
+        await set("def a():\n    return 42\n\ndef b():\n    return 42\n\ndef c():\n    retu");
         assert.equal((await suggest())[0].insertText,"rn 42");
         assert.deepEqual(await suggest(true),[]);
         const source=new vscode.CancellationTokenSource();

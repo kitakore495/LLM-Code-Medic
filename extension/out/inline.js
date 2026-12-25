@@ -33,53 +33,11 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.localTail = localTail;
 exports.registerInline = registerInline;
 const vscode = __importStar(require("vscode"));
 const node_child_process_1 = require("node:child_process");
+const localTail_1 = require("./localTail");
 const medicClient_1 = require("./medicClient");
-const sensitive = /(?:api[_-]?key|password|secret|access_token|token|authorization)['"]?\s*[:=]|sk-[\w-]{12,}|AIza[\w-]{30,}|BEGIN .*PRIVATE KEY/i;
-// Rank exact line continuations by preceding context, indentation, then proximity.
-function localTail(lines, row) {
-    const line = lines[row], prefix = line.trimStart();
-    if (prefix.trim().length < 4 || prefix.startsWith("#") || sensitive.test(line)) {
-        return "";
-    }
-    let best = "", score = 0;
-    for (let i = 0; i < lines.length; i++) {
-        const raw = lines[i];
-        if (i === row || raw.length > 500 || sensitive.test(raw)) {
-            continue;
-        }
-        const candidate = raw.trimStart();
-        if (!candidate.startsWith(prefix)) {
-            continue;
-        }
-        const tail = candidate.slice(prefix.length).trimEnd();
-        if (!tail || tail.length > 160 || /[;\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(tail)) {
-            continue;
-        }
-        let rank = 1 / (1 + Math.abs(row - i));
-        if (raw.length - candidate.length === line.length - prefix.length) {
-            rank += 1;
-        }
-        for (let n = 1; n <= 2 && i >= n && row >= n; n++) {
-            if (lines[row - n].length > 500 || lines[i - n].length > 500) {
-                break;
-            }
-            const previous = lines[row - n].trim();
-            if (!previous || previous !== lines[i - n].trim()) {
-                break;
-            }
-            rank += 2;
-        }
-        if (rank > score) {
-            score = rank;
-            best = tail;
-        }
-    }
-    return best;
-}
 function eligible(doc, pos) {
     return vscode.workspace.isTrusted && doc.languageId === "python" && doc.uri.scheme === "file" &&
         !!vscode.workspace.getWorkspaceFolder(doc.uri) && !doc.isClosed &&
@@ -154,7 +112,7 @@ function registerInline(ctx, request = (payload, signal) => send(ctx, payload, s
                 for (let i = start; i < end; i++) {
                     lines.push(doc.lineAt(i).text);
                 }
-                text = localTail(lines, pos.line - start);
+                text = (0, localTail_1.localTail)(lines, pos.line - start, true, context.triggerKind === vscode.InlineCompletionTriggerKind.Automatic);
             }
             return text ? [new vscode.InlineCompletionItem(text, new vscode.Range(pos, pos))] : [];
         }
@@ -179,7 +137,7 @@ function registerInline(ctx, request = (payload, signal) => send(ctx, payload, s
         const offset = doc.offsetAt(pos);
         const prefix = doc.getText(new vscode.Range(doc.positionAt(Math.max(0, offset - 1800)), pos));
         const suffix = doc.getText(new vscode.Range(pos, doc.positionAt(offset + 600)));
-        if (!doc.lineAt(pos).text.trim() || sensitive.test(prefix + suffix) || /[\u202a-\u202e\u2066-\u2069]/.test(prefix + suffix)) {
+        if (!doc.lineAt(pos).text.trim() || localTail_1.sensitive.test(prefix + suffix) || /[\u202a-\u202e\u2066-\u2069]/.test(prefix + suffix)) {
             return dialogs.showInformationMessage("当前行为空、含方向控制字符或上下文疑似包含凭证，未发送");
         }
         const controller = new AbortController();
