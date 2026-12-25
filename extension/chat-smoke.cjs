@@ -57,6 +57,15 @@ exports.run=async function(editor){
         assert.ok(chat.sources.length>=3,chat.note);
         assert.equal(chat.draft,question);
         const first=chat.sources[0],last=chat.sources.at(-1);
+        const {reachable,pack,references}=require("./out/sources");
+        const entry=chat.sources.find(s=>s.path==="shop/quote.py");
+        const rates=chat.sources.find(s=>s.path==="shop/rates.py");
+        assert.ok(entry && rates);
+        assert.ok(pack(chat.sources).includes("imports ["+rates.id+"]"));
+        assert.ok(!pack([entry]).includes("imports ["));
+        assert.deepEqual(reachable(chat.sources,entry.id).map(s=>s.path).sort(),["shop/quote.py","shop/rates.py"]);
+        assert.equal(references("参考 S1 和 [S2, S3]",chat.sources).length,3);
+        assert.equal(references("ignored XS1a S9999",chat.sources).length,0);
         await chat.receive({type:"drop",id:last.id});
         await chat.receive({type:"ask",text:question});
         const sent=requests.at(-1).messages.at(-1).content;
@@ -73,7 +82,10 @@ exports.run=async function(editor){
         assert.ok(!JSON.stringify(requests.at(-1)).includes("Repository excerpts"));
         await chat.receive({type:"clear"});
         await chat.receive({type:"lookup",text:"delivery_fee"});
-        const file=require("node:path").resolve(first.root,first.path);
+        const quote=chat.sources.find(s=>s.path==="shop/quote.py");
+        await chat.receive({type:"chain",id:quote.id});
+        assert.deepEqual(chat.sources.map(s=>s.path).sort(),["shop/quote.py","shop/rates.py"]);
+        const file=require("node:path").resolve(quote.root,quote.path);
         const fs=require("node:fs");
         const original=fs.readFileSync(file);
         const count=requests.length;

@@ -34,6 +34,7 @@ function preview(sources){
     const summary=document.createElement("summary");
     summary.textContent="本轮 · "+sources.length+" 个片段 · "+sources.reduce((n,s)=>n+s.text.length,0)+" 字符";
     const list=document.createElement("details");
+    list.open=true;
     list.append(summary,action("全部移除","discard"));
     for(const s of sources){
         const item=document.createElement("details");
@@ -43,7 +44,7 @@ function preview(sources){
         code.textContent=s.text;
         const reason=document.createElement("small");
         reason.textContent=s.match;
-        item.append(heading,reason,code,action("定位","open",s.id),action("移除","drop",s.id));
+        item.append(heading,reason,code,action("定位","open",s.id),action("只留依赖链","chain",s.id),action("移除","drop",s.id));
         list.append(item);
     }
     section.append(list);

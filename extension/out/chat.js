@@ -245,6 +245,12 @@ class Chat {
         if (m.type === "lookup" && typeof m.text === "string" && m.text.length <= 3000) {
             return this.retrieve(m.text);
         }
+        if (m.type === "chain") {
+            this.sources = (0, sources_1.reachable)(this.sources, m.id);
+            this.note = "已保留当前文件和片段中可见的导入链，重新检索可恢复全部结果";
+            this.render();
+            return;
+        }
         if (m.type === "drop") {
             this.sources = this.sources.filter(s => s.id !== m.id);
             this.note = "已移除片段";
@@ -366,7 +372,7 @@ class Chat {
             this.selection = "";
             this.keywords = "";
             this.draft = "";
-            this.note = model + (sources.length ? (refs.length ? " · 已匹配 " + refs.length + " 处引用" : " · 未匹配本轮引用") : " · 仅保留最近三轮");
+            this.note = model + (sources.length ? (refs.length ? " · " + refs.length + " 处引用，请核对原文" : " · 未匹配本轮引用") : " · 仅保留最近三轮");
         }
         catch (e) {
             if (!controller.signal.aborted) {

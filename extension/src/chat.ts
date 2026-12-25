@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import {spawn} from "node:child_process";
 import {randomBytes} from "node:crypto";
-import {Citation, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, references} from "./sources";
+import {Citation, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, reachable, references} from "./sources";
 import {runtime} from "./medicClient";
 
 type Turn = { role: "assistant" | "user"; content: string };
@@ -155,6 +155,11 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         if(m.type==="lookup" && typeof m.text==="string" && m.text.length<=3000){
             return this.retrieve(m.text);
         }
+        if(m.type==="chain"){
+            this.sources=reachable(this.sources,m.id);
+            this.note="已保留当前文件和片段中可见的导入链，重新检索可恢复全部结果";
+            this.render();return;
+        }
         if(m.type==="drop"){
             this.sources=this.sources.filter(s=>s.id!==m.id);
             this.note="已移除片段";this.render();return;
@@ -215,7 +220,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             const refs=references(this.partial,sources);
             if(refs.length){this.citations.set(reply,refs);}
             this.sources=[];
-            this.selection="";this.keywords="";this.draft="";this.note=model+(sources.length?(refs.length?" · 已匹配 "+refs.length+" 处引用":" · 未匹配本轮引用"):" · 仅保留最近三轮");
+            this.selection="";this.keywords="";this.draft="";this.note=model+(sources.length?(refs.length?" · "+refs.length+" 处引用，请核对原文":" · 未匹配本轮引用"):" · 仅保留最近三轮");
         } catch(e){
             if(!controller.signal.aborted){this.note=e instanceof Error?e.message:"提问失败";}
         } finally {

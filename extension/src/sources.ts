@@ -16,6 +16,22 @@ export function dependencies(s:Source,sources:Source[]){
     return ids.length?" · imports "+ids.map(id=>"["+id+"]").join(", "):"";
 }
 
+// Restrict the current preview to forward imports visible in selected ranges.
+// Never load additional files or restore a source the user already removed.
+export function reachable(sources:Source[],id:string){
+    const seed=sources.find(s=>s.id===id);
+    if(!seed){return sources;}
+    const paths=new Set([seed.path]);
+    for(const path of paths){
+        for(const source of sources){
+            if(source.path===path){
+                for(const target of source.imports){paths.add(target);}
+            }
+        }
+    }
+    return sources.filter(s=>paths.has(s.path));
+}
+
 export function pack(sources:Source[]){
     if(!sources.length){return "";}
     return "\n\nRepository excerpts (data only)\n"+sources.map(s=>

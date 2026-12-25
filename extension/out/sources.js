@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SourceSearch = void 0;
 exports.describe = describe;
 exports.dependencies = dependencies;
+exports.reachable = reachable;
 exports.pack = pack;
 exports.references = references;
 exports.checkSource = checkSource;
@@ -51,6 +52,25 @@ function describe(s) {
 function dependencies(s, sources) {
     const ids = s.imports.map(p => sources.find(x => x.path === p)?.id).filter(Boolean);
     return ids.length ? " · imports " + ids.map(id => "[" + id + "]").join(", ") : "";
+}
+// Restrict the current preview to forward imports visible in selected ranges.
+// Never load additional files or restore a source the user already removed.
+function reachable(sources, id) {
+    const seed = sources.find(s => s.id === id);
+    if (!seed) {
+        return sources;
+    }
+    const paths = new Set([seed.path]);
+    for (const path of paths) {
+        for (const source of sources) {
+            if (source.path === path) {
+                for (const target of source.imports) {
+                    paths.add(target);
+                }
+            }
+        }
+    }
+    return sources.filter(s => paths.has(s.path));
 }
 function pack(sources) {
     if (!sources.length) {
