@@ -1,8 +1,8 @@
-# LLM Code Medic · V6.8 开发版
+# LLM Code Medic · V6.9 开发版
 
-适用于可信 Python 项目的 VS Code 编程助手，支持自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
+适用于可信 Python 项目的 VS Code 编程助手，支持 Python 行内补全、自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
-[试用加急配送功能编辑](extension/README.md#用自然语言修改多个文件) · [VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
+[试用行内补全](extension/README.md#python-行内补全) · [试用加急配送功能编辑](extension/README.md#用自然语言修改多个文件) · [VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
 
 ## Windows 快速开始
 
@@ -179,6 +179,14 @@ python -m eval.feedback combine --folder runs/study --reviewed
 激活虚拟环境后运行 python -m eval.qa，离线查看两个固定合成项目的请求摘要、编号和相对文件名。添加 --allow-api 会分别发送入口文件和跨文件上下文，默认每家四次请求。添加 --linked 改为只运行附带导入关系的组，每家两次。可加 --provider deepseek 或 --provider gemini 限制供应商。联网命令可能计费，只发送 eval/qa.py 内置的合成示例。
 
 评分字段 all_required_cited 检查每个必要文件是否都有独立的方括号编号，all_required_linkable 还识别单独的 S1 和并列编号。两者均不判断结论真伪。需另行核对发票金额是否为 112、路由结果是否为 cedar。仅给出入口时，缺失被调函数实现，说明信息不足是合理行为。
+
+## 行内补全
+
+在可信工作区的 Python 文件行末输入代码。本地建议从同一文件的前后各 120 行中挑选已有的续写，按前文、缩进和距离排序。自动提示要求前一行匹配，或相同续写至少出现两次且占候选的三分之二以上。手动运行 VS Code 的触发行内建议命令可查看较弱的匹配。设置 codeMedic.inlineLocal 可关闭本地建议。
+
+需要新代码时运行「Code Medic: 请求一次在线行内补全」。选择模型并确认片段后才会请求一次。建议以灰字显示，检查后按 Tab 接受或 Esc 取消。补全不会自动执行测试，适合小范围输入。涉及多个文件或需要回归检查时请使用「生成修改」。
+
+编译扩展后运行 node eval/inline.cjs 或 node eval/inline.cjs --tests，对 src 和 tests/unit 下的 Python 文件分别做行尾遮盖测试。保留 4、8、12 个非缩进前缀字符，隐藏同一行余下内容，允许读取周边完整行。每档单独统计可评估行数 targets、未筛选提示数 suggested、仅距离和上下文排序的完整命中数 nearestExact 与 contextExact，以及筛选后提示数 automatic 和完整命中数 automaticExact。各档可能重复采样同一行。完整命中率反映原行复现能力，无法衡量用户采纳率。
 
 ## 接续修改
 
