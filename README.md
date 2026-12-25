@@ -1,4 +1,4 @@
-# LLM Code Medic · V6.1 开发版
+# LLM Code Medic · V6.2 开发版
 
 面向可信 Python 项目的故障定位和补丁审查工具。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
@@ -25,6 +25,16 @@ node extension/headless.cjs
 
 示例中订单金额正好 100 时应免运费且显示免费。预期原测试 2 失败、2 通过，参考补丁修改 rates.py 和 receipt.py，复验 4 项通过。replay 只替换生成环节。CLI 不改项目源码。可用 --report 新文件路径将结果保存在目标项目之外，报告可能含源码，应妥善保管。
 
+## 从报错跳到相关代码
+
+~~~powershell
+.\.venv\Scripts\python.exe -m src.main diagnose examples/checkout --error "delivery_fee shop/rates.py:5" --budget 2000
+~~~
+
+默认的 focused 策略结合堆栈行号、Python 定义与调用位置、关键词和显式导入关系。ranking 给出候选文件，evidence 列出实际选入的行区间。排名靠前也可能因预算不足而未入选。--budget 限制源代码片段的总字符数（1 到 48000，默认 12000），不包括指令、日志和 JSON 包装，不能直接作为计费 token 上限。保留 --variant graph 用于旧版对照。
+
+同一扩展会话连续诊断时会重新读取磁盘快照，复用未变化文件的解析结果。新增、删除或重命名 Python 文件会重建索引。只读进程闲置两分钟后退出。单次 CLI 和单独的修复进程不共享缓存。语法错误会触发词法降级，疑似含凭证的文件会被排除。动态导入、运行时分派或同名函数可能导致误判。
+
 ## 模型
 
 按 .env.example 在引擎根目录新建 .env，使用供应商官方密钥。已有环境变量优先。旧项目使用的第三方聚合平台密钥和地址不直接复用。默认模型为 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 和 [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)，Gemini 使用[兼容端点](https://ai.google.dev/gemini-api/docs/openai)。默认标识分别为 `deepseek-flash` 和 `gemini-3.5-flash-lite`。通过 MEDIC_DEEPSEEK_MODEL、MEDIC_GEMINI_MODEL 覆盖。若沿用旧配置，请更新或移除旧模型覆盖值。Gemini 提供[免费层](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)，实际配额和计费以所用项目为准。命令行显式选择一个供应商，不自动切换。已在合成样例中测试两家真实接口。不同账号、地区与时间的可用性可能变化。
@@ -44,11 +54,12 @@ node extension/headless.cjs
 .\.venv\Scripts\python.exe -m uvicorn server.app:app --host 127.0.0.1 --env-file .env
 ~~~
 
-GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体示例为 {"error_message":"delivery_fee","variant":"graph"}。POST /repair 还需要 provider、trusted=true、send_code=true。请求不能自选目录。旧版任意 repo_root 请求已停用。
+GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体示例为 {"error_message":"delivery_fee","variant":"focused","budget":6000}。POST /repair 还需要 provider、trusted=true、send_code=true。请求不能自选目录。旧版任意 repo_root 请求已停用。
 
 |模块|职责|
 |---|---|
 |src/workspace.py|快照、路径与编辑范围、唯一匹配、重叠和语法检查|
+|src/index.py|内容摘要、倒排索引、符号行号和跨文件预算分配|
 |src/retrieval.py|标识符检索、显式导入绑定、图传播和多窗口片段|
 |src/engine.py|诊断与修复分流、反馈上限、累计 Diff 与状态|
 |src/verify.py|独立副本、子进程、JUnit XML 节点对比|
@@ -68,3 +79,11 @@ GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体�
 ~~~
 
 每次实验使用新的空目录。生成阶段只接收可见测试日志和定位片段。评分阶段先检查可见测试，再追加独立断言。HIDDEN_FAILED 表示补丁通过了已有测试，却没有满足附加条件。普通 repair 命令不使用这组评测专用断言。
+
+### 单例和离线定位评测
+
+使用 generate --case checkout 可以把在线实验限制到一个案例，追加 --provider deepseek 或 --provider gemini 只调用一家。生成默认使用 focused，可用 --variant graph 对照，每种策略使用独立目录。score 按记录中的策略重新建立上下文，旧记录默认使用 graph。
+
+运行 python -m eval.scale 可在已安装的固定版本 FastAPI、HTTPX 和 pytest 源码上离线测量定位质量。输出为逐行 JSON。graph 是旧流程，rerank 只替换文件排序并保留旧窗口，focused 同时启用新窗口。rerank 额外计算并丢弃了一次新窗口，耗时不适合横向比较。
+
+file_top3 表示全部目标文件排进前三，complete 要求所有标注行都入选，surround 还要求每行上下各两行也在同一片段内。任务包含明确符号和部分行号，只衡量已知位置的导航能力。请分开报告定位指标与补丁验证结果。
