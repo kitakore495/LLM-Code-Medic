@@ -142,11 +142,17 @@ class Chat {
         if (this.active) {
             return;
         }
+        this.selection = "";
         if (!vscode.workspace.isTrusted || !editor || editor.selection.isEmpty ||
             editor.document.uri.scheme !== "file" || !vscode.workspace.getWorkspaceFolder(editor.document.uri)) {
             this.note = "请先在受信工作区的本地文件中选中代码";
         }
         else {
+            if (/(?:^|[\\/])\.env(?:\.|$)/i.test(editor.document.uri.fsPath)) {
+                this.note = "不能附加环境配置文件";
+                this.render();
+                return;
+            }
             const text = editor.document.getText(editor.selection);
             if (text.length > 8000) {
                 this.note = "选区超过 8000 字符，请缩小范围";

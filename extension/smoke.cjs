@@ -11,6 +11,7 @@ exports.run = async function() {
         const extension = vscode.extensions.getExtension("kitakore.llm-code-medic");
         assert.ok(extension);
         await extension.activate();
+        await vscode.commands.executeCommand("medic.chat.focus");
         await vscode.commands.executeCommand("medic.evidence.focus");
     }
     const items = ["rates","receipt"].map(n=>vscode.Uri.file(path.join(root,"shop",n+".py")));
@@ -69,6 +70,9 @@ exports.run = async function() {
         await vscode.commands.executeCommand(span.command,...span.arguments);
         const editor=vscode.window.activeTextEditor;
         assert.ok(editor.document.getText(editor.selection).includes("def delivery_fee"));
+        await vscode.commands.executeCommand("llm-code-medic.explain");
+        await require("./chat-smoke.cjs").run(editor);
+        await vscode.commands.executeCommand("medic.evidence.focus");
     }
     await command("fix");
     assert.deepEqual(errors,[]);
