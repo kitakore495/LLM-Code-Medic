@@ -1,4 +1,4 @@
-# LLM Code Medic · V6.3 开发版
+# LLM Code Medic · V6.4 开发版
 
 面向可信 Python 项目的故障定位和补丁审查工具。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
@@ -64,6 +64,20 @@ symptom 对 Python 函数和方法建立词项倒排表，结合名称命中与�
 
 在线命令会上传部分代码及日志并可能产生费用。默认只调用一次，第二次仅在指定两轮且候选未通过测试时触发。供应商错误不自动重试。生成代码在本机以当前权限运行，人工确认发生在写回前。临时目录没有系统级隔离能力。密钥过滤只是启发式检查。不要对不可信项目执行修复，不要发送敏感代码。离线只读诊断不调用模型，不导入目标项目。
 
+## 两轮修复与复测
+
+在仓库根目录运行以下离线示例。命令执行项目测试，不用密钥，不改工作区。默认只使用一个候选。--events 把进度写入标准错误流，标准输出仍为一份 JSON。
+
+~~~powershell
+.\.venv\Scripts\python.exe -m src.main repair examples/checkout --trusted --replay examples/checkout/retry.json --attempts 2 --repeat --events
+.\.venv\Scripts\python.exe -m src.main repair examples/checkout --trusted --replay examples/checkout/combine.json --attempts 2 --combine --repeat
+~~~
+
+- 第一条命令回放部分修复和完整修复。每一轮都相对同一份原始源码验证。在线模式第二轮会额外发送截断的失败编辑、部分测试名称和测试日志。不要发送敏感项目。模型调用失败、重复候选、测试增减、新增跳过或环境异常会停止流程。
+- 第二条命令回放两份各自只改一个文件的候选。--combine 允许在两个候选都未通过时额外验证一个本地组合。要求文件不重叠、没有新回归，且双方覆盖对方仍失败的用例。组合仍须通过原有修改边界检查和全套可见测试。此步骤不调用模型，结果在 attempts 中标为 local。前两个候选不能单独应用。
+- --repeat 在新副本复测基线和通过的候选，对比用例状态及退出码。不一致时返回 UNVERIFIED。复测能发现部分不稳定行为，无法排除偶发故障。只有最终 VERIFIED 结果带有可应用的 changes。隐藏测试仅用于评测，普通修复不会运行。
+- POST /repair 可选 attempts（1 或 2）、repeat、combine，默认分别为 1、false、false。实际最大在线请求次数取决于 attempts，即使额外验证组合也最多两次。
+
 ## 接口与结构
 
 扩展直接启动本仓 .venv 的 Python CLI，不需要常驻服务。独立 HTTP 服务供集成测试或其他本地客户端使用。在 .env 设置 MEDIC_ROOT 为一个可信目录的绝对路径、MEDIC_TOKEN 为随机会话密钥。只绑定回环地址。
@@ -126,4 +140,19 @@ python -m eval.summary runs/search/description.jsonl runs/search/paraphrase.json
 python -m eval.expand runs/search/terms.json --provider gemini --allow-api
 python -m eval.expand runs/search/terms.json | Set-Content -Encoding ascii runs/search/replay.jsonl
 python -m eval.summary runs/search/paraphrase.jsonl runs/search/replay.jsonl
+~~~
+
+### 执行反馈对照
+
+在激活虚拟环境后运行 python -m eval.feedback audit，可离线检查两个手写的首轮补丁各修好一项且保留一项失败。以下命令对 checkout 和 inventory 进行受控的第二轮对照。blind 只收到原始故障和代码，feedback 还收到前一次编辑和执行反馈。两组均不提供隐藏测试。首轮部分编辑为人工设定，不代表模型首轮表现。
+
+~~~powershell
+python -m eval.feedback generate --folder runs/study --allow-api
+~~~
+
+上面的生成步骤需要新目录，默认向每家供应商各请求四次，可能计费。可加 --provider deepseek 或 --provider gemini 限定单个供应商，评分时沿用同一选项。先审查每份记录的 answer.edits。确认接受本机执行后再运行以下离线命令，score 分别验证两组，combine 使用 feedback 组的原始输出和固定首轮补丁检查组合策略。两者都会对通过可见测试的候选追加隐藏检查。评分代码会以当前用户权限运行补丁，务必只使用可信的记录。
+
+~~~powershell
+python -m eval.feedback score --folder runs/study --reviewed
+python -m eval.feedback combine --folder runs/study --reviewed
 ~~~
