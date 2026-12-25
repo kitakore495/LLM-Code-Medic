@@ -9,16 +9,28 @@ exports.run=async function(){
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-feature");
     const ctx={extensionPath:__dirname,subscriptions:[]};
-    let checked=false;
+    let checked=false,amplified=false;
     let second=false,verify=false,apply=false,decisions=0;
     const view=register(ctx,{
+        showInputBox:async opts=>{
+            assert.equal(JSON.parse(opts.value).length,2);
+            return opts.value;
+        },
         showQuickPick:async()=>second?"replay-follow":"replay-feature",
         showWarningMessage:async(msg,opts)=>{
+            if(msg.includes("验证并精简")){return "验证并精简";}
             if(msg.includes("检查测试盲区")){return "运行检查";}
             assert.ok(opts.detail.includes("shipping_fee"));
             return "生成预览";
         },
         showInformationMessage:async(msg,...buttons)=>{
+            if(buttons.includes("生成回归测试")){return "生成回归测试";}
+            if(buttons.includes("打开未保存草稿")){
+                assert.ok(msg.includes("能发现 2/2"),msg);
+                assert.ok(buttons[0].detail.includes("shipping_fee(120, True)"));
+                amplified=true;
+                return "打开未保存草稿";
+            }
             if(msg.includes("检查 1/1 处") && msg.includes("测试未发现 0 处")){checked=true;}
             if(buttons.includes("运行验证")){return verify?"运行验证":"放弃";}
             if(buttons.includes("应用全部")){
@@ -62,6 +74,11 @@ exports.run=async function(){
         await chat.receive({type:"design"});
         assert.ok(chat.note.includes("未写入"),chat.note);
         assert.equal(decisions,1);
+        assert.ok(amplified,chat.note);
+        const draft=vscode.window.activeTextEditor.document;
+        assert.ok(draft.isUntitled && draft.getText().includes("shipping_label(60, True)"));
+        await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+        console.log("MEDIC_AMPLIFY_OK: verified patch, untitled test draft, original unchanged");
         assert.deepEqual(text(),originals);
         apply=true;
         await chat.receive({type:"design"});

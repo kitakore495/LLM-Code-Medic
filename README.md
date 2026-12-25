@@ -1,6 +1,8 @@
-# LLM Code Medic · V7.3
+# LLM Code Medic · V7.4
 
 **测试全绿，能挡住下一次改错吗？** Code Medic 可以在临时副本里把满 100 元免运费改成超过 100 元免运费。如果测试仍然通过，它会指出哪一行值得补测。无论代码来自你、其他编程助手还是 Code Medic，都能在 VS Code 中选中已保存的 Python 源码运行「检查测试盲区」。无需模型密钥。
+
+**从漏检到回归测试**　输入并核对业务样例，Code Medic 会把它们变成可运行的 pytest 测试，在副本里验证哪些样例能发现漏检的改动，并复测最小组合。运行 python -m eval.amplify 可离线复现。详见[使用步骤](extension/README.md#生成回归测试)与[技术路线](docs/ROADMAP.md)。
 
 [试用测试盲区检查](extension/README.md#检查测试盲区) · [离线对照脚本](eval/challenge.py)
 

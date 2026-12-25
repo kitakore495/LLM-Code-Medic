@@ -16,7 +16,8 @@ export interface Excerpt {
     path:string; start:number; end:number; sha:string; text:string; match:string; imports:string[];
 }
 export interface Result {
-    probes?:{path:string;line:number;old:string;new:string;hint:string;status:string;failed:string[]}[];
+    reviewed?:string;filename?:string;code?:string;matrix?:number[][];selected?:number[];covered?:number;targets?:[string,number,number][];
+    probes?:{seed?:[string,unknown[]];col:number;path:string;line:number;old:string;new:string;hint:string;status:string;failed:string[]}[];
     total?:number; passed?:number;
     limited?:boolean;
     sources?:Excerpt[];
@@ -35,7 +36,7 @@ export interface Result {
 export function run(ctx: vscode.ExtensionContext, args: string[], error: string, onStage?:(stage:string,round:number)=>void): Promise<Result> {
     const {engine,python}=runtime(ctx);
     return new Promise((resolve, reject) => {
-        const proc = spawn(python, ["-X","utf8","-m",["propose","verify"].includes(args[0])?"src.edit":args[0]==="challenge"?"src.challenge":"src.main", ...args, "--stdin"], {
+        const proc = spawn(python, ["-X","utf8","-m",["propose","verify"].includes(args[0])?"src.edit":args[0]==="challenge"?"src.challenge":args[0]==="amplify"?"src.amplify":"src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage?330000:150000
         });
         let output = "", log = "";

@@ -145,6 +145,102 @@ def classify(base, run):
     return "UNKNOWN", []
 
 
+def seed(files, probe):
+    """Suggest only a call, never infer the required answer from the implementation."""
+    p = probe["path"]
+    module = p.removeprefix("src/")[:-3].replace("/", ".")
+    if not re.fullmatch(r"[A-Za-z]\w*(?:\.[A-Za-z]\w*)*", module):
+        return None
+    tree = ast.parse(files[p].lstrip("\ufeff"))
+    fits = [
+        f
+        for f in tree.body
+        if isinstance(f, ast.FunctionDef)
+        and f.lineno <= probe["line"] <= f.end_lineno
+        and not f.name.startswith("_")
+    ]
+    if len(fits) != 1:
+        return None
+    fn = fits[0]
+    if fn.decorator_list or any(
+        isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        and n is not fn
+        for n in ast.walk(fn)
+    ):
+        return None
+    params = [a.arg for a in fn.args.posonlyargs + fn.args.args]
+    if not params or any(v is None for v in fn.args.kw_defaults):
+        return None
+    if probe["old"] in FLIP:
+        options = [
+            node
+            for node in ast.walk(fn)
+            if isinstance(node, ast.Compare)
+            and len(node.ops) == 1
+            and isinstance(node.left, ast.Name)
+            and node.left.end_lineno == probe["line"]
+            and node.left.end_col_offset <= probe["col"] < node.comparators[0].col_offset
+            and isinstance(node.comparators[0], ast.Constant)
+            and type(node.comparators[0].value) is int
+        ]
+        if len(options) != 1:
+            return None
+        param, value = options[0].left.id, options[0].comparators[0].value
+        if abs(value) > 2**53 - 1:
+            return None
+    else:
+        param, value = probe["old"], True
+    if param not in params:
+        return None
+    index = params.index(param)
+    required = len(params) - len(fn.args.defaults)
+    if required > index + 1:
+        return None
+    prefix = []
+    if index:
+        # Reuse a literal positional prefix only from tests explicitly importing this function.
+        for path, text in sorted(files.items()):
+            if (
+                not path.split("/")[-1].startswith("test_")
+                or not path.endswith(".py")
+                or SECRET.search(text)
+            ):
+                continue
+            try:
+                tests = ast.parse(text.lstrip("\ufeff"))
+            except (SyntaxError, RecursionError):
+                continue
+            if not any(
+                isinstance(n, ast.ImportFrom)
+                and n.level == 0
+                and n.module == module
+                and any(a.name == fn.name and not a.asname for a in n.names)
+                for n in tests.body
+            ):
+                continue
+            for call in ast.walk(tests):
+                if (
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Name)
+                    and call.func.id == fn.name
+                    and len(call.args) >= index
+                ):
+                    args = call.args[:index]
+                    if all(
+                        isinstance(a, ast.Constant)
+                        and type(a.value) in (int, bool)
+                        and abs(a.value) <= 2**53 - 1
+                        for a in args
+                    ):
+                        prefix = [a.value for a in args]
+                        break
+            if prefix:
+                break
+        if not prefix:
+            return None
+    return [module + "." + fn.name, [*prefix, value]]
+
+
 def challenge(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise ValueError("仅在确认可信后运行")
@@ -164,11 +260,20 @@ def challenge(root, request, *, trusted=False):
     for probe in probes[:LIMIT]:
         result = run_tests(mutate(candidate, probe), timeout=15)
         status, failed = classify(base, result)
-        rows.append({**probe, "status": status, "failed": failed[:3], "error": result.get("error")})
+        rows.append(
+            {
+                **probe,
+                "status": status,
+                "failed": failed[:3],
+                "error": result.get("error"),
+                "seed": seed(candidate, probe) if status == "SURVIVED" else None,
+            }
+        )
     if snapshot_id(snapshot(root)) != snapshot_id(files):
         return {"status": "UNVERIFIED", "reason": "检查期间项目已改变，请重试"}
     return {
         "status": "CHECKED",
+        "reviewed": snapshot_id(files),
         "probes": rows,
         "total": len(probes),
         "passed": list(base["cases"].values()).count("passed"),

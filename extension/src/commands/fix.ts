@@ -52,7 +52,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         view.mark(reverse ? "已撤销补丁" : "已应用至编辑器");
         dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器，尚未自动保存");
     }
-    async function challenge(root:string,request:object,scope:string){
+    async function challenge(root:string,request:object,scope:string,examples:unknown[]=[]){
         const consent=await dialogs.showWarningMessage("检查测试盲区 · "+scope,{
             modal:true,detail:"仅限可信代码。在临时副本以本机权限执行仓库 pytest 最多 5 次，每次限 15 秒。每次只改变一处条件。不改原文件、不调用模型、不包含临时验收样例。"
         },"运行检查");
@@ -75,7 +75,56 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         }
         output.appendLine("只检查已保存的仓库测试。未发现变化也可能是等价行为，不代表一定有缺陷。");
         output.show(true);
-        return report;
+        if(!missed || !result.reviewed){return report;}
+        const next=await dialogs.showInformationMessage(report,"生成回归测试","仅看报告");
+        if(next!=="生成回归测试"){return report;}
+        const seeds=rows.flatMap(r=>r.seed?[[...r.seed,"待填写"]]:[]);
+        const prefill=examples.length?examples:seeds;
+        const raw=await dialogs.showInputBox({
+            title:"核对预期结果 · 每条为 [模块.函数, 位置参数, 期望值]",
+            prompt:"最多 8 条。请根据需求填写期望值，不要照抄可能错误的当前输出。",
+            value:prefill.length?JSON.stringify(prefill):"",
+            placeHolder:'[["shop.fees.shipping_fee",[100],0]]',
+            validateInput:value=>{
+                try{
+                    const checks=JSON.parse(value);
+                    if(Array.isArray(checks) && checks.some(c=>c?.[2]==="待填写")){return "请替换待填写的期望值，或删除该条";}
+                    if(Array.isArray(checks)&&checks.length>0&&checks.length<=8&&checks.every(c=>Array.isArray(c)&&c.length===3&&Array.isArray(c[1]))){return;}
+                }catch{}
+                return "请输入 1 到 8 条 JSON 样例";
+            }
+        });
+        if(!raw){return report;}
+        const checks=JSON.parse(raw);
+        const yes=await dialogs.showWarningMessage("核对后验证并精简回归测试？",{
+            modal:true,detail:"将在临时副本以本机权限额外运行最多 15 次 pytest，每次限 8 秒。不会写入项目。\n"+JSON.stringify(checks)
+        },"验证并精简");
+        if(yes!=="验证并精简"){return report;}
+        const survivors=rows.filter(r=>r.status==="SURVIVED").map(r=>[r.path,r.line,r.col]);
+        const payload={scope:request,checks,reviewed:result.reviewed,survivors};
+        const amplified=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在逐个验证、精简并复测样例"},
+            ()=>run(ctx,["amplify",root,"--trusted"],JSON.stringify(payload)));
+        if(!amplified.code || !amplified.filename || !amplified.matrix || !amplified.selected){
+            return report+"。"+(amplified.reason??"未生成用例");
+        }
+        if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root)){
+            return report+"。工作区有新修改，请重新检查";
+        }
+        const summary="保留 "+amplified.selected.length+"/"+checks.length+" 条，能发现 "+amplified.covered+"/"+missed+" 处漏检改动";
+        output.appendLine(summary);
+        amplified.matrix.forEach((hits,i)=>{
+            const names=hits.map(n=>survivors[n][0]+":"+survivors[n][1]);
+            output.appendLine("样例 "+(i+1)+(amplified.selected?.includes(i)?" · 保留":" · 未选")+" → "+(names.join(", ")||"无"));
+        });
+        const open=await dialogs.showInformationMessage(summary,{modal:true,
+            detail:"这是针对本次变体的最少样例组合。请审查其他业务场景。应用并保存相应源码后，可将草稿保存到项目根目录 "+amplified.filename+"。\n\n"+amplified.code
+        },"打开未保存草稿");
+        if(open==="打开未保存草稿"){
+            const doc=await vscode.workspace.openTextDocument({language:"python",content:amplified.code});
+            await vscode.window.showTextDocument(doc,{preview:false});
+            output.appendLine("建议另存为 "+path.join(root,amplified.filename));
+        }
+        return report+"。"+summary;
     }
 
     async function execute(action:string,uri?:vscode.Uri) {
@@ -212,12 +261,12 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         return items;
     }
 
-    async function applyReviewed(folder:vscode.WorkspaceFolder,items:Item[],result:Result,notice:string){
+    async function applyReviewed(folder:vscode.WorkspaceFolder,items:Item[],result:Result,notice:string,examples:unknown[]=[]){
         const root=folder.uri.fsPath;
         let confirm=await dialogs.showInformationMessage(notice+"，确认后写入 "+items.length+" 个文件","应用全部","检查测试盲区","放弃");
         if(confirm==="检查测试盲区"){
             const summary=await challenge(root,{snapshot:result.baseline?.snapshot,
-                changes:items.map(({change:{path,text,after}})=>({path,text,after}))},"候选补丁中新增或修改的行");
+                changes:items.map(({change:{path,text,after}})=>({path,text,after}))},"候选补丁中新增或修改的行",examples);
             confirm=await dialogs.showInformationMessage(notice+"。"+summary+"。仍要应用吗？","应用全部","放弃");
         }
         if(confirm==="应用全部") {
@@ -287,7 +336,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 throw new Error("验证内容与预览不一致，已停止");
             }
             const notice=verified.status==="VERIFIED"?"原测试与 "+acceptance.length+" 条验收样例通过":"仅原测试通过，未验证新需求";
-            const applied=await applyReviewed(folder,items,verified,notice);
+            const applied=await applyReviewed(folder,items,verified,notice,acceptance);
             if(!applied){return notice+"，未写入";}
             const ranges=items.map(({old,change})=>changedRange(change.path,change.after,old,change.text));
             return {notice:notice+"，已应用到编辑器，可撤销。保存后可接续。",follow:{root,refs:ranges}};
