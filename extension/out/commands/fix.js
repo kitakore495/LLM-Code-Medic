@@ -40,6 +40,7 @@ const promises_1 = require("node:fs/promises");
 const path = __importStar(require("node:path"));
 const evidence_1 = require("../evidence");
 const sources_1 = require("../sources");
+const setup_1 = require("../setup");
 const medicClient_1 = require("../medicClient");
 const hash = (text) => (0, node_crypto_1.createHash)("sha256").update(text, "utf8").digest("hex");
 const full = (doc) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
@@ -126,7 +127,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             if (!error.trim() || error.length > 500) {
                 throw new Error("请输入 1 到 500 个字符");
             }
-            const provider = await dialogs.showQuickPick(["deepseek", "gemini"], { title: "选择检索词建议服务" });
+            const provider = await dialogs.showQuickPick((0, setup_1.providers)(ctx), { title: "选择检索词建议服务" });
             if (!provider) {
                 return;
             }
@@ -145,7 +146,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
         }
         if (repair) {
-            const provider = await dialogs.showQuickPick(["replay", "replay-feedback", "replay-combine", "deepseek", "gemini"], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
+            const provider = await dialogs.showQuickPick(["replay", "replay-feedback", "replay-combine", ...(0, setup_1.providers)(ctx)], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
             if (!provider) {
                 return;
             }
@@ -168,7 +169,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
             args.push("--trusted");
             if (offline) {
-                args.push("--replay", path.join(path.dirname(ctx.extensionPath), "examples/checkout", combine ? "combine.json" : rounds === 2 ? "retry.json" : "replay.json"));
+                args.push("--replay", path.join((0, setup_1.runtime)(ctx).engine, "examples/checkout", combine ? "combine.json" : rounds === 2 ? "retry.json" : "replay.json"));
             }
             else {
                 args.push("--provider", provider);
@@ -299,7 +300,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 return "已取消生成";
             }
             const demo = choice === "replay-feature" || choice === "replay-follow";
-            const replay = path.join(path.dirname(ctx.extensionPath), "examples/feature", choice === "replay-follow" ? "follow.json" : "task.json");
+            const replay = path.join((0, setup_1.runtime)(ctx).engine, "examples/feature", choice === "replay-follow" ? "follow.json" : "task.json");
             const sample = demo ? JSON.parse(await (0, promises_1.readFile)(replay, "utf8")) : undefined;
             let acceptance;
             try {

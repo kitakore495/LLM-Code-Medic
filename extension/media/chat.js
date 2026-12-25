@@ -75,6 +75,10 @@ window.addEventListener("message",({data:s})=>{
     el("design").textContent=s.sources.length||s.removed?"生成修改":"为修改检索";
     if(s.busy && !s.searching && !s.editing){live=entry("Code Medic",s.partial,"assistant");}
     el("provider").value=s.provider;
+    el("status").textContent=s.status;
+    el("status").className=s.configured===false?"warn":"";
+    el("health").disabled=s.checking;
+    for(const id of ["diagnose","fix","undo"]){el(id).disabled=s.busy;}
     el("note").textContent=s.note;
     el("clip").hidden=el("remove").hidden=!s.selection;
     el("label").textContent="选区快照 · "+s.selection.length+" 字符";
@@ -106,4 +110,6 @@ draft.onkeydown=e=>{
         e.preventDefault();el("ask").click();
     }
 };
+el("health").onclick=()=>send("health");
+for(const action of ["diagnose","fix","undo"]){el(action).onclick=()=>send("tool",{action});}
 send("ready");

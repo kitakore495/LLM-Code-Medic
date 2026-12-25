@@ -1,8 +1,8 @@
 {
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
-    "description": "Python fault localization and test-verified patch review",
-    "version": "0.10.0",
+    "description": "Python inline suggestions, repository chat and verified multi-file edits",
+    "version": "7.0.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -29,6 +29,7 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {"command":"llm-code-medic.health","title":"Code Medic: 检查引擎与模型配置"},
             {
                 "command": "llm-code-medic.inline",
                 "title": "Code Medic: 请求一次在线行内补全",
@@ -118,7 +119,7 @@
         },
         "views": {
             "medic-assistant":[
-                {"id":"medic.chat","name":"代码问答","type":"webview"}
+                {"id":"medic.chat","name":"编程助手","type":"webview"}
             ],
             "explorer": [
                 {

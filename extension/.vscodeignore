@@ -1,3 +1,8 @@
 src/**
+.vscode/**
 tsconfig.json
 .gitignore
+**/*.map
+**/*.cjs
+node_modules/**
+package-lock.json

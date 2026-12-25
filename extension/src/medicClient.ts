@@ -1,5 +1,6 @@
 import {spawn} from "node:child_process";
-import * as path from "node:path";
+import {runtime} from "./setup";
+export {runtime} from "./setup";
 import * as vscode from "vscode";
 
 export type ChangedRange = Pick<Excerpt,"path"|"sha"|"start"|"end">;
@@ -24,12 +25,6 @@ export interface Result {
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];
     evidence?: {path: string; start: number; end: number}[];
 }
-export function runtime(ctx:vscode.ExtensionContext) {
-    const engine = path.dirname(ctx.extensionPath);
-    const python = path.join(engine, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-    return {engine,python};
-}
-
 export function run(ctx: vscode.ExtensionContext, args: string[], error: string, onStage?:(stage:string,round:number)=>void): Promise<Result> {
     const {engine,python}=runtime(ctx);
     return new Promise((resolve, reject) => {

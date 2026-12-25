@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import {spawn} from "node:child_process";
 import {localTail,sensitive} from "./localTail";
-import {runtime} from "./medicClient";
+import {providers,runtime} from "./setup";
 
 type Payload={prefix:string;suffix:string;provider:string};
 type Sender=(payload:Payload,signal:AbortSignal)=>Promise<string>;
@@ -99,7 +99,7 @@ export function registerInline(ctx:vscode.ExtensionContext,
             vscode.window.onDidChangeActiveTextEditor(e=>{if(e!==editor){controller.abort();}})
         ];
         try{
-            const choice=await dialogs.showQuickPick(["deepseek","gemini"],{title:"单次在线补全 · 剩余 "+(10-used)+" 次"});
+            const choice=await dialogs.showQuickPick(providers(ctx),{title:"单次在线补全 · 剩余 "+(10-used)+" 次"});
             if(!choice || !current()){return;}
             const ok=await dialogs.showWarningMessage("发送至 "+choice+" 生成一行建议？可能计费。",{
                 modal:true,detail:prefix+"▏"+suffix},"发送一次");

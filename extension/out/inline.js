@@ -37,7 +37,7 @@ exports.registerInline = registerInline;
 const vscode = __importStar(require("vscode"));
 const node_child_process_1 = require("node:child_process");
 const localTail_1 = require("./localTail");
-const medicClient_1 = require("./medicClient");
+const setup_1 = require("./setup");
 function eligible(doc, pos) {
     return vscode.workspace.isTrusted && doc.languageId === "python" && doc.uri.scheme === "file" &&
         !!vscode.workspace.getWorkspaceFolder(doc.uri) && !doc.isClosed &&
@@ -45,7 +45,7 @@ function eligible(doc, pos) {
         pos.character > 0 && pos.character <= 500 && pos.isEqual(doc.lineAt(pos).range.end);
 }
 function send(ctx, payload, signal) {
-    const { engine, python } = (0, medicClient_1.runtime)(ctx);
+    const { engine, python } = (0, setup_1.runtime)(ctx);
     return new Promise((resolve, reject) => {
         const child = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", "src.inline"], { cwd: engine, windowsHide: true, timeout: 20000, signal });
         let output = "";
@@ -157,7 +157,7 @@ function registerInline(ctx, request = (payload, signal) => send(ctx, payload, s
             } })
         ];
         try {
-            const choice = await dialogs.showQuickPick(["deepseek", "gemini"], { title: "单次在线补全 · 剩余 " + (10 - used) + " 次" });
+            const choice = await dialogs.showQuickPick((0, setup_1.providers)(ctx), { title: "单次在线补全 · 剩余 " + (10 - used) + " 次" });
             if (!choice || !current()) {
                 return;
             }

@@ -1,4 +1,4 @@
-# LLM Code Medic · V6.9 开发版
+# LLM Code Medic · V7.0
 
 适用于可信 Python 项目的 VS Code 编程助手，支持 Python 行内补全、自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
@@ -6,7 +6,9 @@
 
 ## Windows 快速开始
 
-建议使用 Python 3.13、Node 22 和 npm。在仓库根目录执行以下命令。只使用 CLI 时可以省略两条 npm 命令。
+使用安装版请准备同版本源码和 VSIX，按[安装与自检](extension/README.md#安装与自检)绑定引擎。已安装 VSIX 时无需 Node 或 F5。侧栏提供模型状态、只读诊断、验证修复和撤销入口。
+
+以下为源码开发流程，建议使用 Python 3.13、Node 22 和 npm。在仓库根目录执行以下命令。只使用 CLI 时可以省略两条 npm 命令。
 
 ~~~powershell
 python -m venv .venv
@@ -24,6 +26,8 @@ node extension/headless.cjs
 ~~~
 
 示例中订单金额正好 100 时应免运费且显示免费。预期原测试 2 失败、2 通过，参考补丁修改 rates.py 和 receipt.py，复验 4 项通过。replay 只替换生成环节。CLI 不改项目源码。可用 --report 新文件路径将结果保存在目标项目之外，报告可能含源码，应妥善保管。
+
+编译后可在 extension 目录使用已安装的 @vscode/vsce 运行 vsce package --no-dependencies 生成 VSIX。包内不含 Python 环境和密钥。
 
 ## 在 VS Code 中问代码
 

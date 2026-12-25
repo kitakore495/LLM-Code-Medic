@@ -4,6 +4,7 @@ import {realpath, readFile} from "node:fs/promises";
 import * as path from "node:path";
 import {EvidenceView} from "../evidence";
 import {changedRange,checkSource,Follow,Source,describe} from "../sources";
+import {providers,runtime} from "../setup";
 import {run, Change, Check, DiagnosticWorker,Result} from "../medicClient";
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -78,7 +79,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         if(error===undefined) {return;}
         if(action==="suggest"){
             if(!error.trim() || error.length>500){throw new Error("请输入 1 到 500 个字符");}
-            const provider=await dialogs.showQuickPick(["deepseek","gemini"],{title:"选择检索词建议服务"});
+            const provider=await dialogs.showQuickPick(providers(ctx),{title:"选择检索词建议服务"});
             if(!provider){return;}
             const description=error;
             const consent=await dialogs.showWarningMessage("仅向 "+provider+" 发送下方描述以生成英文检索词。请检查敏感内容，可能产生费用。",{modal:true,detail:description},"发送描述");
@@ -90,7 +91,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             if(!error?.trim()){return;}
         }
         if(repair) {
-            const provider=await dialogs.showQuickPick(["replay","replay-feedback","replay-combine","deepseek","gemini"],{title:"选择补丁来源，replay 仅用于 checkout 示例"});
+            const provider=await dialogs.showQuickPick(["replay","replay-feedback","replay-combine",...providers(ctx)],{title:"选择补丁来源，replay 仅用于 checkout 示例"});
             if(!provider) {return;}
             const offline=provider.startsWith("replay");
             const config=vscode.workspace.getConfiguration("codeMedic",folder.uri);
@@ -104,7 +105,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 "将向 "+provider+" 发送代码片段和错误日志，并在本机执行模型生成的代码。可能产生费用。";
             if(await dialogs.showWarningMessage(root+"\n"+msg+" 最多 "+rounds+" 轮。"+(rounds===2&&!offline?"第二轮将发送失败编辑及测试反馈。":"")+(combine?"可能额外测试一次本地组合。":"")+(repeat?"会复测基线和通过的补丁。":"")+" 临时副本不隔离系统权限。",{modal:true},"继续")!=="继续") {return;}
             args.push("--trusted");
-            if(offline) {args.push("--replay",path.join(path.dirname(ctx.extensionPath),"examples/checkout",combine?"combine.json":rounds===2?"retry.json":"replay.json"));}
+            if(offline) {args.push("--replay",path.join(runtime(ctx).engine,"examples/checkout",combine?"combine.json":rounds===2?"retry.json":"replay.json"));}
             else {args.push("--provider",provider);}
         }
         const query=error;
@@ -212,7 +213,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             const choice=await dialogs.showQuickPick([provider,"replay-feature","replay-follow"],{title:"生成修改 · 离线示例先选 replay-feature，保存后选 replay-follow"});
             if(!choice){return "已取消生成";}
             const demo=choice==="replay-feature" || choice==="replay-follow";
-            const replay=path.join(path.dirname(ctx.extensionPath),"examples/feature",choice==="replay-follow"?"follow.json":"task.json");
+            const replay=path.join(runtime(ctx).engine,"examples/feature",choice==="replay-follow"?"follow.json":"task.json");
             const sample=demo?JSON.parse(await readFile(replay,"utf8")):undefined;
             let acceptance;
             try{acceptance=demo?sample.checks:JSON.parse(checks.trim()||"[]");}

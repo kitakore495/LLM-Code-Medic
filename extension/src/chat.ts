@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import {spawn} from "node:child_process";
 import {randomBytes} from "node:crypto";
 import {Citation, Follow, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, reachable, references} from "./sources";
-import {runtime} from "./medicClient";
+import {check,describeHealth,Health,providers,runtime} from "./setup";
 
 type Designer=(task:string,sources:Source[],provider:string,checks:string)=>Promise<string|{notice:string;follow:Follow}>;
 type Turn = { role: "assistant" | "user"; content: string };
@@ -45,7 +45,9 @@ export const stream:Transport = (ctx,req,signal,delta)=>{
 
 export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     private view?:vscode.WebviewView;
-    private provider="deepseek";
+    private provider:string;
+    private health?:Health;
+    private checking=false;
     private history:Turn[]=[];
     private readonly search:SourceSearch;
     private sources:Source[]=[];
@@ -66,11 +68,21 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     constructor(private ctx:vscode.ExtensionContext, private send:Transport=stream,
         private confirm=async(provider:string,detail:string)=>
             await vscode.window.showWarningMessage("发送至 "+provider+"？可能产生费用，请检查下列对话和代码。",
-                {modal:true,detail},"发送")==="发送",private design?:Designer){this.search=new SourceSearch(ctx);}
+                {modal:true,detail},"发送")==="发送",private design?:Designer){this.search=new SourceSearch(ctx);this.provider=providers(ctx)[0];}
+
+    async inspect(){
+        if(this.checking){return;}
+        this.checking=true;this.render();
+        this.health=await check(this.ctx);
+        this.checking=false;this.render();
+        return this.health;
+    }
 
     private render(){
         if(!this.ready){return;}
         void this.view?.webview.postMessage({type:"state",provider:this.provider,
+            status:this.checking?"正在检查本机配置…":this.health?describeHealth(this.health,this.provider):"本机配置未检查",
+            configured:this.health?.ready,checking:this.checking,
             history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
             sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
             follow:this.follow?.refs.map(r=>r.path),removed:this.removed,selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,checks:this.checks,editing:this.editing,busy:!!this.active||this.editing});
@@ -152,7 +164,11 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
 
     async receive(m:any){
         if(!m || typeof m.type!=="string"){return;}
-        if(m.type==="ready"){this.ready=true;this.render();return;}
+        if(m.type==="ready"){this.ready=true;this.render();if(!this.health){void this.inspect();}return;}
+        if(m.type==="health"){return this.inspect();}
+        if(m.type==="tool" && !this.active && !this.editing && ["diagnose","fix","undo"].includes(m.action)){
+            await vscode.commands.executeCommand("llm-code-medic."+m.action);return;
+        }
         if(this.editing){return;}
         if(m.type==="clear"){this.reset();this.render();return;}
         if(m.type==="stop" && this.active){
@@ -213,7 +229,8 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         if(m.type==="attach"){return this.attach();}
         if(m.type==="remove"){this.selection="";this.note="";this.render();return;}
         if(m.type==="provider" && ["deepseek","gemini"].includes(m.value)){
-            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.follow=undefined;this.removed=false;this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";}
+            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.follow=undefined;this.removed=false;this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";
+                await this.ctx.globalState?.update("medic.provider",this.provider);}
             this.render();return;
         }
         if(m.type!=="ask" || typeof m.text!=="string" || !m.text.trim() || m.text.length>3000){return;}
@@ -265,6 +282,13 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
 
 export function registerChat(ctx:vscode.ExtensionContext,design:Designer){
     const chat=new Chat(ctx,undefined,undefined,design);
+    ctx.subscriptions.push(vscode.commands.registerCommand("llm-code-medic.health",async()=>{
+        const report=await chat.inspect();
+        if(!report){return;}
+        const detail=report.ready?providers(ctx).map(p=>p+" · "+describeHealth(report,p)).join("\n"):report.reason;
+        void vscode.window.showInformationMessage("Code Medic · 本地自检",{modal:true,detail});
+        return report.ready;
+    }));
     ctx.subscriptions.push(chat,vscode.window.registerWebviewViewProvider("medic.chat",chat),
         vscode.commands.registerTextEditorCommand("llm-code-medic.explain",editor=>{
             void chat.attach(editor,true);
@@ -278,6 +302,8 @@ function html(nonce:string,source:string,css:string,js:string){
         '<link href="'+css+'" rel="stylesheet"></head><body>'+
         '<header><select id="provider" aria-label="服务商"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select>'+
         '<button id="clear">新对话</button></header>'+
+        '<div class="engine"><small role="status" id="status"></small><button id="health" title="重新检查本机引擎与模型配置">自检</button></div>'+
+        '<nav aria-label="仓库工具"><button id="diagnose">只读诊断</button><button id="fix">验证修复</button><button id="undo">撤销补丁</button></nav>'+
         '<main id="thread" role="log"></main>'+
         '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>'+
         '<input id="keywords" maxlength="300" aria-label="本地检索词" placeholder="本地检索词（可选，如 delivery_fee）">'+

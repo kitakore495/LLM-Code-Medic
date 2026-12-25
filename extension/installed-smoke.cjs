@@ -1,0 +1,28 @@
+// Run in a disposable extension host after installing the VSIX with an engine bound.
+const assert=require("node:assert/strict");
+const path=require("node:path");
+const vscode=require("vscode");
+
+exports.run=async()=>{
+    const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
+    assert.equal(extension?.packageJSON.version,"7.0.0");
+    const api=await extension.activate();
+    const location=path.join(extension.extensionPath,"out");
+    const {resolveEngine,providers}=require(path.join(location,"setup"));
+    assert.throws(()=>resolveEngine('{"version":"7.0","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
+    assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
+    const status=await api.health();
+    assert.ok(status.ready,status.reason);
+    assert.deepEqual(Object.keys(status.providers).sort(),["deepseek","gemini"]);
+    const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
+    assert.equal(path.basename(root),"medic-smoke-feature");
+    const {DiagnosticWorker}=require(path.join(location,"medicClient"));
+    const worker=new DiagnosticWorker({extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production});
+    try{
+        const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");
+        assert.ok(result.sources.some(r=>r.path==="shop/receipt.py"));
+        await vscode.commands.executeCommand("medic.chat.focus");
+        console.log("MEDIC_INSTALLED_OK: production activation, binding, health, worker, sidebar");
+    }finally{worker.dispose();}
+};

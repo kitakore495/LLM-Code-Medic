@@ -27,3 +27,11 @@ summary{color:var(--vscode-textLink-foreground)}
 #sources button,article button{margin:4px 4px 0 0;padding:4px 6px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}
 article button{display:block;max-width:100%;color:var(--vscode-textLink-foreground);background:var(--vscode-textCodeBlock-background)}
 summary{overflow-wrap:anywhere}
+
+.engine,nav{display:flex;align-items:center;gap:6px}
+.engine{justify-content:space-between;padding:4px 0}
+#status{overflow-wrap:anywhere}
+#status.warn{color:var(--vscode-editorWarning-foreground)}
+.engine button,nav button{font-size:12px;padding:4px 6px;white-space:nowrap}
+nav{flex-wrap:wrap;border-bottom:1px solid var(--vscode-panel-border);padding:0 0 9px}
+nav button{flex:1}

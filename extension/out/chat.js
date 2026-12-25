@@ -39,9 +39,9 @@ const vscode = __importStar(require("vscode"));
 const node_child_process_1 = require("node:child_process");
 const node_crypto_1 = require("node:crypto");
 const sources_1 = require("./sources");
-const medicClient_1 = require("./medicClient");
+const setup_1 = require("./setup");
 const stream = (ctx, req, signal, delta) => {
-    const { engine, python } = (0, medicClient_1.runtime)(ctx);
+    const { engine, python } = (0, setup_1.runtime)(ctx);
     return new Promise((resolve, reject) => {
         const child = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", "src.chat"], { cwd: engine, windowsHide: true, timeout: 100000, signal });
         let buffer = "", model = "", failure = "";
@@ -92,7 +92,9 @@ class Chat {
     confirm;
     design;
     view;
-    provider = "deepseek";
+    provider;
+    health;
+    checking = false;
     history = [];
     search;
     sources = [];
@@ -115,12 +117,26 @@ class Chat {
         this.confirm = confirm;
         this.design = design;
         this.search = new sources_1.SourceSearch(ctx);
+        this.provider = (0, setup_1.providers)(ctx)[0];
+    }
+    async inspect() {
+        if (this.checking) {
+            return;
+        }
+        this.checking = true;
+        this.render();
+        this.health = await (0, setup_1.check)(this.ctx);
+        this.checking = false;
+        this.render();
+        return this.health;
     }
     render() {
         if (!this.ready) {
             return;
         }
         void this.view?.webview.postMessage({ type: "state", provider: this.provider,
+            status: this.checking ? "正在检查本机配置…" : this.health ? (0, setup_1.describeHealth)(this.health, this.provider) : "本机配置未检查",
+            configured: this.health?.ready, checking: this.checking,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),
             sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
             follow: this.follow?.refs.map(r => r.path), removed: this.removed, selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, checks: this.checks, editing: this.editing, busy: !!this.active || this.editing });
@@ -232,6 +248,16 @@ class Chat {
         if (m.type === "ready") {
             this.ready = true;
             this.render();
+            if (!this.health) {
+                void this.inspect();
+            }
+            return;
+        }
+        if (m.type === "health") {
+            return this.inspect();
+        }
+        if (m.type === "tool" && !this.active && !this.editing && ["diagnose", "fix", "undo"].includes(m.action)) {
+            await vscode.commands.executeCommand("llm-code-medic." + m.action);
             return;
         }
         if (this.editing) {
@@ -364,6 +390,7 @@ class Chat {
                 this.removed = false;
                 this.provider = m.value;
                 this.note = "已切换服务并清空历史和仓库片段";
+                await this.ctx.globalState?.update("medic.provider", this.provider);
             }
             this.render();
             return;
@@ -458,6 +485,15 @@ class Chat {
 exports.Chat = Chat;
 function registerChat(ctx, design) {
     const chat = new Chat(ctx, undefined, undefined, design);
+    ctx.subscriptions.push(vscode.commands.registerCommand("llm-code-medic.health", async () => {
+        const report = await chat.inspect();
+        if (!report) {
+            return;
+        }
+        const detail = report.ready ? (0, setup_1.providers)(ctx).map(p => p + " · " + (0, setup_1.describeHealth)(report, p)).join("\n") : report.reason;
+        void vscode.window.showInformationMessage("Code Medic · 本地自检", { modal: true, detail });
+        return report.ready;
+    }));
     ctx.subscriptions.push(chat, vscode.window.registerWebviewViewProvider("medic.chat", chat), vscode.commands.registerTextEditorCommand("llm-code-medic.explain", editor => {
         void chat.attach(editor, true);
         void vscode.commands.executeCommand("medic.chat.focus");
@@ -469,6 +505,8 @@ function html(nonce, source, css, js) {
         '<link href="' + css + '" rel="stylesheet"></head><body>' +
         '<header><select id="provider" aria-label="服务商"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select>' +
         '<button id="clear">新对话</button></header>' +
+        '<div class="engine"><small role="status" id="status"></small><button id="health" title="重新检查本机引擎与模型配置">自检</button></div>' +
+        '<nav aria-label="仓库工具"><button id="diagnose">只读诊断</button><button id="fix">验证修复</button><button id="undo">撤销补丁</button></nav>' +
         '<main id="thread" role="log"></main>' +
         '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>' +
         '<input id="keywords" maxlength="300" aria-label="本地检索词" placeholder="本地检索词（可选，如 delivery_fee）">' +
