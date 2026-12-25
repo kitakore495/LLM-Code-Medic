@@ -10,13 +10,14 @@ from dotenv import load_dotenv
 
 from eval.cases import tasks
 from src.engine import checked_candidate, locate
+from src.index import RepositoryIndex
 from src.models import DEFAULTS, SYSTEM, generate
 from src.retrieval import rank
 from src.verify import run_tests, verdict
 from src.workspace import SECRET, apply_edits, digest
 
 MODELS = tuple(DEFAULTS)
-VARIANTS = ("lexical", "imports", "graph")
+VARIANTS = ("lexical", "imports", "graph", "focused")
 ONLINE = ("checkout", "pagination", "inventory")
 HIDDEN = "tests/test_private.py"
 
@@ -25,12 +26,12 @@ def fingerprint(data):
     return digest(json.dumps(data, ensure_ascii=False, sort_keys=True))
 
 
-def prepared(task):
+def prepared(task, variant="focused"):
     baseline = run_tests(task.files)
     if baseline.get("error") or "failure" not in baseline["cases"].values():
         raise ValueError("Failed to reproduce " + task.name)
     error = re.sub(r" in \d+(\.\d+)?s\b", "", baseline["trace"]).replace("\r\n", "\n")
-    _, blocks = locate(task.files, error, "graph", "")
+    _, blocks = locate(task.files, error, variant, "")
     return baseline, {"failure": error, "files": blocks}
 
 
@@ -38,16 +39,20 @@ def metrics(task, trace):
     wanted = {e["path"] for e in task.gold}
     results = {}
     for variant in VARIANTS:
-        rows = rank(task.files, trace, variant)
+        rows = (
+            RepositoryIndex().retrieve(task.files, trace)[0]
+            if variant == "focused"
+            else rank(task.files, trace, variant)
+        )
         order = [r["path"] for r in rows if r["editable"]]
-        positions = sorted(order.index(p) + 1 for p in wanted)
+        positions = sorted(order.index(p) + 1 for p in wanted if p in order)
         info, blocks = locate(task.files, trace, variant, "")
         hit = all(
             any(e["path"] == b["path"] and e["old"] in b["text"] for b in blocks) for e in task.gold
         )
         results[variant] = {
             "ranks": positions,
-            "all_top3": max(positions) <= 3,
+            "all_top3": len(positions) == len(wanted) and max(positions) <= 3,
             "covered": hit,
             "chars": info["code_chars"],
         }
@@ -73,10 +78,11 @@ def audit(task):
     }
 
 
-def capture(task, provider, payload):
+def capture(task, provider, payload, variant="focused"):
     record = {
         "case": task.name,
         "provider": provider,
+        "variant": variant,
         "snapshot": fingerprint(task.files),
         "hidden_hash": digest(task.hidden),
         "prompt_hash": fingerprint([SYSTEM, payload]),
@@ -105,6 +111,10 @@ def score(task, record):
     ):
         raise ValueError("Fixture changed")
     out = {k: record[k] for k in ("case", "provider", "prompt_hash")}
+    variant = record.get("variant", "graph")
+    if variant not in VARIANTS:
+        raise ValueError("Unknown retrieval variant")
+    out["variant"] = variant
     out["meta"] = record.get("meta")
     out["effort"] = record.get("effort", "default")
     out["model"] = record.get("requested_model") or (record.get("meta") or {}).get(
@@ -119,7 +129,7 @@ def score(task, record):
     if fingerprint([SYSTEM, payload]) != record["prompt_hash"]:
         raise ValueError("Prompt changed")
     before = run_tests(task.files)
-    _, blocks = locate(task.files, payload["failure"], "graph", "")
+    _, blocks = locate(task.files, payload["failure"], variant, "")
     if blocks != payload["files"]:
         raise ValueError("Context changed")
     try:
@@ -149,6 +159,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["audit", "generate", "score"])
     parser.add_argument("--folder", type=Path, default=Path("runs/paired"))
+    parser.add_argument("--variant", choices=VARIANTS, default="focused")
+    parser.add_argument("--case", choices=ONLINE)
     parser.add_argument("--provider", choices=MODELS)
     parser.add_argument("--reviewed", action="store_true")
     parser.add_argument("--allow-api", action="store_true")
@@ -161,6 +173,8 @@ def main():
     if args.action == "score" and not args.reviewed:
         parser.error("Review the candidate files, then specify --reviewed")
     for i, task in enumerate(tasks()):
+        if args.case and args.case != task.name:
+            continue
         if args.action == "audit":
             print(json.dumps(audit(task), ensure_ascii=False), flush=True)
             continue
@@ -173,10 +187,13 @@ def main():
             path = args.folder / f"{task.name}-{name}.json"
             if args.action == "generate":
                 if path.exists():
+                    previous = json.loads(path.read_text("utf8"))
+                    if previous.get("variant", "graph") != args.variant:
+                        parser.error("Use a separate folder for each retrieval variant")
                     continue
                 if payload is None:
-                    _, payload = prepared(task)
-                record = capture(task, name, payload)
+                    _, payload = prepared(task, args.variant)
+                record = capture(task, name, payload, args.variant)
                 with path.open("x", encoding="utf8") as stream:
                     json.dump(record, stream, ensure_ascii=False, indent=2)
                 print(path, record.get("error", "captured"), flush=True)

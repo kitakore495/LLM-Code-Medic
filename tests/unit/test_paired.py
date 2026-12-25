@@ -99,3 +99,14 @@ def test_unmatched_operand_not_flagged():
     from src.engine import lost_comparison_cases
 
     assert lost_comparison_cases("if x < 0: pass", "if y == 0: pass") == []
+
+
+def test_legacy_record_without_variant(monkeypatch):
+    task = next(tasks())
+    _, payload = paired.prepared(task, "graph")
+    monkeypatch.setattr(paired, "generate", Mock(return_value=({"edits": task.gold}, {})))
+    record = paired.capture(task, "deepseek", payload, "graph")
+    del record["variant"]
+    result = paired.score(task, record)
+    assert result["variant"] == "graph"
+    assert result["status"] == "VERIFIED"
