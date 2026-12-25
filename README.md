@@ -1,12 +1,12 @@
-# LLM Code Medic · V6.4 开发版
+# LLM Code Medic · V6.5 开发版
 
-面向可信 Python 项目的故障定位和补丁审查工具。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
+适用于可信 Python 项目的 VS Code 编程助手，支持选区问答、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
 [VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
 
 ## Windows 快速开始
 
-需要 Python 3.12、Node 22 和 npm。在仓库根目录执行以下命令。只使用 CLI 时可以省略两条 npm 命令。
+建议使用 Python 3.13、Node 22 和 npm。在仓库根目录执行以下命令。只使用 CLI 时可以省略两条 npm 命令。
 
 ~~~powershell
 python -m venv .venv
@@ -24,6 +24,12 @@ node extension/headless.cjs
 ~~~
 
 示例中订单金额正好 100 时应免运费且显示免费。预期原测试 2 失败、2 通过，参考补丁修改 rates.py 和 receipt.py，复验 4 项通过。replay 只替换生成环节。CLI 不改项目源码。可用 --report 新文件路径将结果保存在目标项目之外，报告可能含源码，应妥善保管。
+
+## 在 VS Code 中问代码
+
+配置好下方模型后，打开 extension 文件夹按 F5。在启动的示例中，选中 shop/rates.py 里的 delivery_fee 函数，右键选择「Code Medic: 解释选中代码」。在活动栏的 Code Medic 侧栏中检查选区，选择 DeepSeek 或 Gemini，输入问题并确认发送。可以追问“订单金额正好为 100 时会发生什么？”。聊天只输出文本，不执行或写入代码。
+
+问答使用在线接口，可能产生费用。不会自动检索项目。发送前可查看问题、选区和实际附带的历史内容。若需避免将之前的代码再次发送，请先点击「新对话」。请勿上传敏感内容。网络不可用时仍可使用资源管理器中的只读诊断与离线补丁回放。
 
 ## 从报错跳到相关代码
 
@@ -96,6 +102,7 @@ GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体�
 |src/retrieval.py|标识符检索、显式导入绑定、图传播和多窗口片段|
 |src/engine.py|诊断与修复分流、反馈上限、累计 Diff 与状态|
 |src/verify.py|独立副本、子进程、JUnit XML 节点对比|
+|extension/src/chat.ts、src/chat.py|内存会话、已确认选区与只读流式问答|
 |src/models.py|官方端点和调用用量|
 |src/main.py、server/app.py、extension/|CLI、本机 API 与编辑器|
 
