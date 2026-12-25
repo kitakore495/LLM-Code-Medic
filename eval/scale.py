@@ -97,6 +97,49 @@ SUITES = {
 }
 
 
+DESCRIPTIONS = {
+    "serialize": "response validation fails while serializing output",
+    "dependency": "resolve dependencies before calling endpoint",
+    "field": "create model field for a parameter annotation",
+    "body": "missing required field in request body arguments",
+    "url": "invalid port when parsing a URL",
+    "request": "encode multipart request with files and data",
+    "send": "async client transport sending a single request",
+    "content": "encode JSON payload with non ASCII characters",
+    "import": "module import path mismatch during test collection",
+    "fixture": "fixture setup fails when calling fixture function",
+    "protocol": "test teardown report after setup and call",
+    "package": "resolve package root and module name for imports",
+}
+PRIMARY = tuple(SUITES)
+SUITES["starlette"] = (
+    "starlette",
+    "1.11.2",
+    [
+        (
+            "cookie",
+            "how to set secure cookie expiration on response",
+            [("responses", 92, "def set_cookie")],
+        ),
+        (
+            "disconnect",
+            "check whether request client disconnected",
+            [("requests", 334, "def is_disconnected")],
+        ),
+        (
+            "static",
+            "look up file path under static directories",
+            [("staticfiles", 160, "def lookup_path")],
+        ),
+        (
+            "socket",
+            "receive text message from websocket connection",
+            [("websockets", 122, "def receive_text")],
+        ),
+    ],
+)
+
+
 def source(name):
     folder, version, queries = SUITES[name]
     dist = distribution(name)
@@ -119,12 +162,14 @@ def source(name):
     return files, cases
 
 
-def evaluate(name, budgets, variants):
+def evaluate(name, budgets, variants, descriptions=False):
     files, cases = source(name)
     revision = digest(json.dumps(files, sort_keys=True))
     for variant in variants:
         index = RepositoryIndex()
         for task, query, gold in cases:
+            if descriptions:
+                query = DESCRIPTIONS.get(task, query)
             for budget in budgets:
                 t = perf_counter()
                 if variant in ("focused", "rerank"):
@@ -150,6 +195,8 @@ def evaluate(name, budgets, variants):
                     "files": len(files),
                     "snapshot": revision,
                     "task": task,
+                    "query": query,
+                    "mode": "description" if descriptions else "symbol",
                     "variant": variant,
                     "budget": budget,
                     "chars": n,
@@ -180,7 +227,8 @@ if __name__ == "__main__":
         default=["graph", "rerank", "focused"],
     )
     parser.add_argument("--budgets", type=int, nargs="+", default=[2000, 6000, 12000])
+    parser.add_argument("--descriptions", action="store_true")
     args = parser.parse_args()
-    for name in SUITES:
-        for row in evaluate(name, args.budgets, args.variants):
+    for name in SUITES if args.descriptions else PRIMARY:
+        for row in evaluate(name, args.budgets, args.variants, args.descriptions):
             print(json.dumps(row), flush=True)
