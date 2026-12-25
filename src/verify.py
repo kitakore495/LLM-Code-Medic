@@ -96,3 +96,43 @@ def verdict(before, after):
     if any(b[k] != "passed" and not (a[k] == b[k] == "skipped") for k in a):
         return "REJECTED"
     return "VERIFIED"
+
+
+def transitions(before, after):
+    """Classify against the original baseline, never against a failed patch."""
+    a, b = before["cases"], after["cases"]
+    groups = {
+        "fixed": [],
+        "remaining": [],
+        "regressions": [],
+        "new_skips": [],
+        "missing": sorted(a.keys() - b.keys()),
+        "added": sorted(b.keys() - a.keys()),
+    }
+    for k in sorted(a.keys() & b.keys()):
+        if b[k] == "skipped" and a[k] != "skipped":
+            groups["new_skips"].append(k)
+        elif b[k] in ("error", "failure"):
+            groups["remaining" if a[k] == "failure" else "regressions"].append(k)
+        elif a[k] == "failure" and b[k] == "passed":
+            groups["fixed"].append(k)
+    return groups
+
+
+def consistent(first, second):
+    return (
+        not first.get("error")
+        and not second.get("error")
+        and first.get("exit") == second.get("exit")
+        and first["cases"] == second["cases"]
+    )
+
+
+def retry_feedback(delta, edits, after):
+    """Only previously supplied edit snippets. Unified diffs can expose unseen context."""
+    return {
+        "instruction": "Start over from the ORIGINAL files. Return the complete replacement edit list, retaining fixes and resolving remaining failures and regressions. Never modify or skip tests.",
+        "cases": {k: [v[:180] for v in values[:8]] for k, values in delta.items() if values},
+        "previous_edits": [{k: v[:400] for k, v in edit.items()} for edit in edits[:4]],
+        "result": after.get("trace", "")[:1600],
+    }

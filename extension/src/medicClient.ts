@@ -11,7 +11,7 @@ export interface Result {
     code_chars?: number; budget?:number;
     index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
-        provider: string; served?: string; model?: string; elapsed_ms?: number;
+        round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
         usage?: {total_tokens?: number}; check?: Check;
     }[];
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];
@@ -23,15 +23,28 @@ function runtime(ctx:vscode.ExtensionContext) {
     return {engine,python};
 }
 
-export function run(ctx: vscode.ExtensionContext, args: string[], error: string): Promise<Result> {
+export function run(ctx: vscode.ExtensionContext, args: string[], error: string, onStage?:(stage:string,round:number)=>void): Promise<Result> {
     const {engine,python}=runtime(ctx);
     return new Promise((resolve, reject) => {
         const proc = spawn(python, ["-X","utf8","-m","src.main", ...args, "--stdin"], {
-            cwd: engine, windowsHide: true, timeout: 150000
+            cwd: engine, windowsHide: true, timeout: onStage?330000:150000
         });
         let output = "", log = "";
         proc.stdout.setEncoding("utf8").on("data", chunk => output += chunk);
-        proc.stderr.setEncoding("utf8").on("data", chunk => log += chunk);
+        let pending="";
+        proc.stderr.setEncoding("utf8").on("data", chunk => {
+            pending+=chunk;
+            const parts=pending.split("\n");
+            pending=parts.pop()??"";
+            for(const line of parts){
+                try {
+                    const event=JSON.parse(line);
+                    if(onStage && typeof event.stage==="string" && Number.isInteger(event.round)){
+                        onStage(event.stage,event.round);
+                    }
+                } catch {log=(log+line).slice(-600);}
+            }
+        });
         proc.on("error", reject);
         proc.stdin.on("error", reject);
         proc.on("close", () => {

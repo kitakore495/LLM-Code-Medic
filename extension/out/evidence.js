@@ -118,7 +118,22 @@ class EvidenceView {
                     tests.push(branch(k.split("::").pop() ?? k, after[k] === "passed" ? "pass" : "error", (before[k] ?? "缺失") + " → " + (after[k] ?? "缺失")));
                 }
             }
-            rows.push(branch(a.served || a.model || "离线回放", "beaker", a.usage?.total_tokens ? a.usage.total_tokens + " tokens" : "", tests));
+            if (a.delta) {
+                for (const key of a.delta.remaining ?? []) {
+                    tests.push(branch(key, "error", "仍失败"));
+                }
+                for (const key of a.delta.regressions ?? []) {
+                    tests.push(branch(key, "warning", "新增回归"));
+                }
+            }
+            if (a.reason) {
+                tests.push(branch(a.reason, "info"));
+            }
+            if (a.repeat_check) {
+                tests.push(branch(a.status === "VERIFIED" ? "复测通过" : "复测未通过", "beaker"));
+            }
+            const title = "第 " + a.round + " 轮 · " + (a.served || a.model || a.provider || "离线回放") + " · " + (a.status ?? "");
+            rows.push(branch(title, "beaker", a.usage?.total_tokens ? a.usage.total_tokens + " tokens" : "", tests));
         }
         for (const c of result.changes ?? []) {
             for (const warning of c.warnings) {

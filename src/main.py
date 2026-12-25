@@ -32,6 +32,14 @@ def main():
     group.add_argument("--provider", choices=["deepseek", "gemini"])
     group.add_argument("--replay", type=Path)
     parser.add_argument("--attempts", type=int, choices=[1, 2], default=1)
+    parser.add_argument(
+        "--repeat",
+        action="store_true",
+        help="Repeat baseline and passing candidate in fresh copies",
+    )
+    parser.add_argument(
+        "--events", action="store_true", help="Write repair progress as JSON lines on stderr"
+    )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -66,6 +74,10 @@ def main():
                 provider=args.provider,
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
                 attempts=args.attempts,
+                repeat=args.repeat,
+                progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))
+                if args.events
+                else None,
                 variant=args.variant,
                 budget=args.budget,
                 focus=args.focus,

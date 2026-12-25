@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python fault localization and test-verified patch review",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -113,6 +113,18 @@
         "configuration": {
             "title": "Code Medic",
             "properties": {
+                "codeMedic.maxAttempts": {
+                    "type": "integer",
+                    "enum": [1,2],
+                    "default": 1,
+                    "scope": "application",
+                    "description": "在线修复最多请求次数。第二轮发送失败编辑和测试反馈。"
+                },
+                "codeMedic.repeatChecks": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "在新副本复测原始故障与通过测试的候选。"
+                },
                 "codeMedic.contextChars": {
                     "type": "integer",
                     "minimum": 256,

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.engine import diagnose, repair
 
-app = FastAPI(title="LLM Code Medic", version="0.4.0")
+app = FastAPI(title="LLM Code Medic", version="0.5.0")
 busy = threading.Lock()
 
 
@@ -27,6 +27,8 @@ class Request(Query):
     provider: Literal["deepseek", "gemini"]
     trusted: Literal[True]
     send_code: Literal[True]
+    attempts: Literal[1, 2] = 1
+    repeat: bool = False
 
 
 def workspace(token):
@@ -76,4 +78,6 @@ def fix(query: Request, x_medic_token: str = Header("")):
         variant=query.variant,
         budget=query.budget,
         focus=query.focus,
+        attempts=query.attempts,
+        repeat=query.repeat,
     )

@@ -16,11 +16,12 @@ exports.run = async function() {
     const items = ["rates","receipt"].map(n=>vscode.Uri.file(path.join(root,"shop",n+".py")));
     const originals = items.map(uri=>fs.readFileSync(uri.fsPath,"utf8"));
     const ctx={extensionPath:__dirname,subscriptions:[]};
+    let source="replay-feedback";
     let confirm="放弃", errors=[], interfere=false;
     let asked=false;
     const view=register(ctx,{
         showInputBox:async opts=>opts.value===""?"delivery fee":"threshold",
-        showQuickPick:async opts=>opts.includes("replay")?"replay":"gemini",
+        showQuickPick:async opts=>opts.includes("replay")?source:"gemini",
         showWarningMessage:async(msg,opts)=>{
             if(opts.detail){asked=true;assert.equal(opts.detail,"delivery fee");return undefined;}
             return "继续";
@@ -69,6 +70,12 @@ exports.run = async function() {
     await command("fix");
     assert.deepEqual(errors,[]);
     assert.deepEqual(await read(), originals);
+    const attempts=view.getChildren().filter(n=>n.item.label.startsWith("第 "));
+    assert.equal(attempts.length,2);
+    assert.ok(attempts[0].item.label.includes("REJECTED"));
+    assert.ok(attempts[1].item.label.includes("VERIFIED"));
+    assert.ok(attempts[1].children.some(n=>n.item.label==="复测通过"));
+    source="replay";
     confirm="应用全部";
     await command("fix");
     assert.deepEqual(errors,[]);

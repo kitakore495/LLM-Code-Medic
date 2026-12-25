@@ -42,15 +42,31 @@ function runtime(ctx) {
     const python = path.join(engine, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
     return { engine, python };
 }
-function run(ctx, args, error) {
+function run(ctx, args, error, onStage) {
     const { engine, python } = runtime(ctx);
     return new Promise((resolve, reject) => {
         const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", "src.main", ...args, "--stdin"], {
-            cwd: engine, windowsHide: true, timeout: 150000
+            cwd: engine, windowsHide: true, timeout: onStage ? 330000 : 150000
         });
         let output = "", log = "";
         proc.stdout.setEncoding("utf8").on("data", chunk => output += chunk);
-        proc.stderr.setEncoding("utf8").on("data", chunk => log += chunk);
+        let pending = "";
+        proc.stderr.setEncoding("utf8").on("data", chunk => {
+            pending += chunk;
+            const parts = pending.split("\n");
+            pending = parts.pop() ?? "";
+            for (const line of parts) {
+                try {
+                    const event = JSON.parse(line);
+                    if (onStage && typeof event.stage === "string" && Number.isInteger(event.round)) {
+                        onStage(event.stage, event.round);
+                    }
+                }
+                catch {
+                    log = (log + line).slice(-600);
+                }
+            }
+        });
         proc.on("error", reject);
         proc.stdin.on("error", reject);
         proc.on("close", () => {

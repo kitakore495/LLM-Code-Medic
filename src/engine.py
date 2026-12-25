@@ -7,7 +7,7 @@ from uuid import uuid4
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, generate
 from .retrieval import context, rank
-from .verify import run_tests, verdict
+from .verify import consistent, retry_feedback, run_tests, transitions, verdict
 from .workspace import SECRET, apply_edits, digest, snapshot
 
 _index = RepositoryIndex()
@@ -168,6 +168,8 @@ def repair(
     budget=DEFAULT_BUDGET,
     focus="",
     attempts=1,
+    repeat=False,
+    progress=None,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -177,12 +179,26 @@ def repair(
         provider is not None and provider not in DEFAULTS
     ):
         raise ValueError("请指定一个供应商或离线响应")
+
+    def emit(stage, number=0):
+        if progress:
+            progress({"stage": stage, "round": number})
+
+    limit = min(2, max(1, attempts))
+    if replay is not None:
+        answers = replay if isinstance(replay, list) else [replay]
+        if not 1 <= len(answers) <= 2:
+            raise ValueError("回放需要一到两个候选")
+        limit = min(limit, len(answers))
+    emit("baseline")
     files = snapshot(root)
     before = run_tests(files)
     result = {
         "run_id": uuid4().hex,
         "variant": variant,
         "mode": provider or "replay",
+        "repeat": repeat,
+        "limit": limit,
         "status": "UNVERIFIED",
         "baseline": before,
         "attempts": [],
@@ -191,35 +207,71 @@ def repair(
     if before.get("error") or before["exit"] != 1 or "failure" not in before["cases"].values():
         result["reason"] = before.get("error", "没有复现失败断言")
         return result
+    if repeat:
+        emit("baseline_repeat")
+        result["baseline_repeat"] = run_tests(files)
+        if not consistent(before, result["baseline_repeat"]):
+            return {**result, "reason": "基线复测不一致或执行异常，已停止生成"}
+    emit("locate")
     failure = error[:1500] + "\n" + before["trace"]
     info, blocks = locate(files, failure, variant, focus, budget)
     result.update(info)
     if not any(b["editable"] for b in blocks):
         return {**result, "status": "NEEDS_INPUT", "reason": "没有找到可编辑证据"}
     payload = {"failure": failure[:6000], "files": blocks}
-    for i in range(1 if replay is not None else min(2, max(1, attempts))):
+    seen = set()
+    for number in range(1, limit + 1):
+        emit("generate" if replay is None else "replay", number)
+        attempt = {"round": number, "provider": provider or "replay"}
+        result["attempts"].append(attempt)
+
+        def stop(status, reason, attempt=attempt):
+            result.update(status=status, reason=reason)
+            attempt.update(status=status, reason=reason)
+            return result
+
         if replay is None:
             if SECRET.search(payload["failure"]) or SECRET.search(str(payload.get("feedback", ""))):
-                raise ValueError("报错中可能有密钥，已阻止发送")
-            answer, usage = generate(provider, payload)
+                return stop("REJECTED", "报错中可能有密钥，已阻止发送")
+            try:
+                answer, usage = generate(provider, payload)
+            except ValueError as exc:
+                return stop("ERROR", str(exc))
+            attempt.update(usage)
         else:
-            answer, usage = replay, {"provider": "replay"}
-        result["attempts"].append(usage)
+            answer = answers[number - 1]
         if not isinstance(answer, dict) or not answer.get("edits"):
-            return {**result, "status": "NEEDS_INPUT", "reason": "缺少可用修复依据", "changes": []}
+            return stop("NEEDS_INPUT", "缺少可用修复依据")
         try:
             candidate, change = checked_candidate(files, blocks, answer)
         except ValueError as exc:
-            return {**result, "status": "REJECTED", "reason": str(exc), "changes": []}
-        if change == result["changes"]:
-            break
+            return stop("REJECTED", str(exc))
+        signature = tuple(sorted((c["path"], c["after"]) for c in change))
+        attempt["edited"] = [p for p, _ in signature]
+        if signature in seen:
+            return stop("REJECTED", "候选内容重复，已跳过执行")
+        seen.add(signature)
+        emit("verify", number)
         after = run_tests(candidate)
-        usage["check"] = after
-        result.update(status=verdict(before, after), changes=change)
-        if result["status"] != "REJECTED":
-            break
-        payload["feedback"] = {
-            "failed_patch": [c["diff"][:1200] for c in change],
-            "result": after["trace"][:2000],
-        }
+        attempt["check"] = after
+        state = verdict(before, after)
+        attempt["status"] = state
+        if state == "UNVERIFIED":
+            return stop(state, after.get("error", "无法验证候选"))
+        delta = transitions(before, after)
+        attempt["delta"] = delta
+        if state == "VERIFIED":
+            if repeat:
+                emit("verify_repeat", number)
+                attempt["repeat_check"] = run_tests(candidate)
+                if not consistent(after, attempt["repeat_check"]):
+                    return stop("UNVERIFIED", "候选复测不一致或执行异常，已阻止应用")
+            result.update(status=state, changes=change)
+            return result
+        if any(delta[k] for k in ("missing", "added", "new_skips")):
+            return stop("REJECTED", "测试集合改变或出现新跳过，已阻止应用")
+        if not (delta["remaining"] or delta["regressions"]) or number == limit:
+            return stop("REJECTED", "候选未通过验证，已停止")
+        emit("feedback", number)
+        payload = {**payload, "feedback": retry_feedback(delta, answer["edits"], after)}
     return result

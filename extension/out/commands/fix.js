@@ -108,7 +108,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         const repair = action === "fix";
         const describe = action === "symptom" || action === "suggest";
         const budget = vscode.workspace.getConfiguration("codeMedic", folder.uri).get("contextChars", 12000);
-        const args = ["repair", root, "--focus", focus, "--budget", String(budget)];
+        const args = ["repair", root, "--events", "--focus", focus, "--budget", String(budget)];
         if (vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri) === folder)) {
             throw new Error("存在未保存的内容，请先保存再运行");
         }
@@ -144,18 +144,26 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
         }
         if (repair) {
-            const provider = await dialogs.showQuickPick(["replay", "deepseek", "gemini"], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
+            const provider = await dialogs.showQuickPick(["replay", "replay-feedback", "deepseek", "gemini"], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
             if (!provider) {
                 return;
             }
-            const msg = provider === "replay" ? "离线回放将执行示例补丁和项目测试。" :
+            const offline = provider.startsWith("replay");
+            const config = vscode.workspace.getConfiguration("codeMedic", folder.uri);
+            const rounds = provider === "replay-feedback" ? 2 : offline ? 1 : config.get("maxAttempts", 1) === 2 ? 2 : 1;
+            const repeat = provider === "replay-feedback" || config.get("repeatChecks", false);
+            args.push("--attempts", String(rounds));
+            if (repeat) {
+                args.push("--repeat");
+            }
+            const msg = offline ? "离线回放将执行示例补丁和项目测试。" :
                 "将向 " + provider + " 发送代码片段和错误日志，并在本机执行模型生成的代码。可能产生费用。";
-            if (await dialogs.showWarningMessage(root + "\n" + msg + " 临时副本不隔离系统权限。", { modal: true }, "继续") !== "继续") {
+            if (await dialogs.showWarningMessage(root + "\n" + msg + " 最多 " + rounds + " 轮。" + (rounds === 2 && !offline ? "第二轮将发送失败编辑及测试反馈。" : "") + (repeat ? "会复测基线和通过的补丁。" : "") + " 临时副本不隔离系统权限。", { modal: true }, "继续") !== "继续") {
                 return;
             }
             args.push("--trusted");
-            if (provider === "replay") {
-                args.push("--replay", path.join(path.dirname(ctx.extensionPath), "examples/checkout/replay.json"));
+            if (offline) {
+                args.push("--replay", path.join(path.dirname(ctx.extensionPath), "examples/checkout", rounds === 2 ? "retry.json" : "replay.json"));
             }
             else {
                 args.push("--provider", provider);
@@ -163,7 +171,15 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         const query = error;
         view.state(repair ? "正在验证补丁" : "正在建立索引");
-        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, () => repair ? (0, medicClient_1.run)(ctx, args, query) : worker.query(root, focus, query, budget, describe ? "symptom" : "focused"));
+        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, progress => repair ? (0, medicClient_1.run)(ctx, args, query, (stage, round) => {
+            const names = { baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "请求模型", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
+            if (!Object.hasOwn(names, stage)) {
+                return;
+            }
+            const message = (round ? "第 " + round + " 轮 · " : "") + names[stage];
+            view.state(message);
+            progress?.report({ message });
+        }) : worker.query(root, focus, query, budget, describe ? "symptom" : "focused"));
         view.show(root, result);
         if (id === "llm-code-medic") {
             await vscode.commands.executeCommand("medic.evidence.focus").then(undefined, () => undefined);

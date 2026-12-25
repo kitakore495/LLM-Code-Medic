@@ -64,7 +64,7 @@ const smoke=require("./smoke.cjs");
 Module._load=load;
 smoke.run().then(()=>{
     assert.equal(diffs,4);
-    assert.equal(lines.filter(l=>l.includes("failure → passed")).length,4);
+    assert.equal(lines.filter(l=>l.includes("failure → passed")).length,5);
     assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);
     assert.ok(lines.some(l=>l.includes("重建 0")));
     console.log("HEADLESS_OK",diffs,"diffs");
