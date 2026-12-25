@@ -18,4 +18,3 @@ def test_regular():
 def test_large():
     assert quote(110) == 110
     assert receipt(110) == "free"
-

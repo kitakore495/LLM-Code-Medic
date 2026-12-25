@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 import pytest
@@ -11,6 +12,12 @@ from src.workspace import apply_edits, snapshot
 
 ROOT = Path(__file__).resolve().parents[2] / "examples/checkout"
 REPLAY = json.loads((ROOT / "replay.json").read_text())
+
+
+@pytest.fixture
+def scratch():
+    with TemporaryDirectory(prefix="medic-unit-") as directory:
+        yield Path(directory)
 
 
 def test_diagnose_is_read_only(monkeypatch):
@@ -28,13 +35,13 @@ def test_input_changes_ranking():
     assert engine.diagnose(ROOT, "receipt")["ranking"][0]["path"] == "shop/receipt.py"
 
 
-def test_directory_boundary(tmp_path):
-    p = tmp_path / "a.py"
+def test_directory_boundary(scratch):
+    p = scratch / "a.py"
     p.write_text("a=1")
     for name in [".venv", "output", ".git", "env"]:
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "skip.py").write_text("pass")
-    assert snapshot(tmp_path) == {"a.py": "a=1"}
+        (scratch / name).mkdir()
+        (scratch / name / "skip.py").write_text("pass")
+    assert snapshot(scratch) == {"a.py": "a=1"}
     with pytest.raises(ValueError):
         snapshot(p)
 
@@ -99,9 +106,9 @@ def test_no_trust():
         engine.repair(ROOT, replay=REPLAY)
 
 
-def test_no_tests(tmp_path):
-    (tmp_path / "main.py").write_text("raise RuntimeError")
-    r = engine.repair(tmp_path, replay=REPLAY, trusted=True)
+def test_no_tests(scratch):
+    (scratch / "main.py").write_text("raise RuntimeError")
+    r = engine.repair(scratch, replay=REPLAY, trusted=True)
     assert (r["status"], r["reason"]) == ("UNVERIFIED", "no_tests")
 
 
