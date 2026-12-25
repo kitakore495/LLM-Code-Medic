@@ -52,6 +52,32 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         view.mark(reverse ? "已撤销补丁" : "已应用至编辑器");
         dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器，尚未自动保存");
     }
+    async function challenge(root:string,request:object,scope:string){
+        const consent=await dialogs.showWarningMessage("检查测试盲区 · "+scope,{
+            modal:true,detail:"仅限可信代码。在临时副本以本机权限执行仓库 pytest 最多 5 次，每次限 15 秒。每次只改变一处条件。不改原文件、不调用模型、不包含临时验收样例。"
+        },"运行检查");
+        if(consent!=="运行检查"){return "已取消检查";}
+        const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在检查测试盲区"},
+            ()=>run(ctx,["challenge",root,"--trusted"],JSON.stringify(request)));
+        if(!result.probes){return result.reason??"未完成检查";}
+        if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root)){
+            return "检查期间有未保存的修改，请保存后重试";
+        }
+        const rows=result.probes;
+        const missed=rows.filter(r=>r.status==="SURVIVED").length;
+        const unknown=rows.filter(r=>r.status==="UNKNOWN").length;
+        const report="原测试通过 "+result.passed+" 项，检查 "+rows.length+"/"+result.total+" 处，测试未发现 "+missed+" 处，无法判断 "+unknown+" 处";
+        output.appendLine("\n测试盲区 · "+scope+"\n"+report);
+        for(const r of rows){
+            const finding=r.status==="SURVIVED"?"测试仍通过 · "+r.hint:
+                r.status==="CAUGHT"?"测试失败 · "+r.failed.join(", "):"无法判断 · 测试执行或集合异常";
+            output.appendLine(r.path+":"+r.line+"  "+r.old+" → "+r.new+"  "+finding);
+        }
+        output.appendLine("只检查已保存的仓库测试。未发现变化也可能是等价行为，不代表一定有缺陷。");
+        output.show(true);
+        return report;
+    }
+
     async function execute(action:string,uri?:vscode.Uri) {
         if(!vscode.workspace.isTrusted) {throw new Error("需要受信的工作区");}
         if(action==="undo") {
@@ -72,6 +98,17 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw new Error("存在未保存的内容，请先保存再运行");
         }
         const editor=vscode.window.activeTextEditor;
+        if(action==="challenge"){
+            if(!editor || !focus || editor.document.uri.toString()!==target?.toString() || editor.selections.length!==1){
+                throw new Error("请打开单个 Python 源文件，选择要检查的行或留空检查全文件");
+            }
+            const selection=editor.selection;
+            const start=selection.isEmpty?1:selection.start.line+1;
+            const end=selection.isEmpty?editor.document.lineCount:selection.end.line+(selection.end.character===0?0:1);
+            const msg=await challenge(root,{path:focus,sha:hash(editor.document.getText()),start,end},focus+" L"+start+"–"+end);
+            void dialogs.showInformationMessage(msg);
+            return;
+        }
         const selection = editor && editor.document.uri.toString()===target?.toString() &&
             !editor.selection.isEmpty ? editor.document.getText(editor.selection).slice(0,6000) : "";
         let error= !repair && !describe && selection ? selection : await dialogs.showInputBox({
@@ -177,7 +214,12 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
 
     async function applyReviewed(folder:vscode.WorkspaceFolder,items:Item[],result:Result,notice:string){
         const root=folder.uri.fsPath;
-        const confirm=await dialogs.showInformationMessage(notice+"，确认后写入 "+items.length+" 个文件","应用全部","放弃");
+        let confirm=await dialogs.showInformationMessage(notice+"，确认后写入 "+items.length+" 个文件","应用全部","检查测试盲区","放弃");
+        if(confirm==="检查测试盲区"){
+            const summary=await challenge(root,{snapshot:result.baseline?.snapshot,
+                changes:items.map(({change:{path,text,after}})=>({path,text,after}))},"候选补丁中新增或修改的行");
+            confirm=await dialogs.showInformationMessage(notice+"。"+summary+"。仍要应用吗？","应用全部","放弃");
+        }
         if(confirm==="应用全部") {
             const current=await run(ctx,["snapshot",root],"");
             if(!result.baseline?.snapshot || result.baseline.snapshot!==current.snapshot){
@@ -254,7 +296,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw e;
         }finally{busy=false;}
     }
-    for(const action of ["fix","diagnose","symptom","suggest","undo"]) {
+    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;

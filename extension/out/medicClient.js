@@ -9,7 +9,7 @@ Object.defineProperty(exports, "runtime", { enumerable: true, get: function () {
 function run(ctx, args, error, onStage) {
     const { engine, python } = (0, setup_1.runtime)(ctx);
     return new Promise((resolve, reject) => {
-        const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", ["propose", "verify"].includes(args[0]) ? "src.edit" : "src.main", ...args, "--stdin"], {
+        const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", ["propose", "verify"].includes(args[0]) ? "src.edit" : args[0] === "challenge" ? "src.challenge" : "src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage ? 330000 : 150000
         });
         let output = "", log = "";

@@ -268,7 +268,7 @@ class Chat {
         if (m.type === "health") {
             return this.inspect();
         }
-        if (m.type === "tool" && !this.active && !this.editing && ["diagnose", "fix", "undo"].includes(m.action)) {
+        if (m.type === "tool" && !this.active && !this.editing && ["diagnose", "fix", "undo", "challenge"].includes(m.action)) {
             await vscode.commands.executeCommand("llm-code-medic." + m.action);
             return;
         }
@@ -545,7 +545,7 @@ function html(nonce, source, css, js) {
         '<header><select id="provider" aria-label="服务商"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select>' +
         '<button id="clear">新对话</button></header>' +
         '<div class="engine"><small role="status" id="status"></small><button id="health" title="重新检查本机引擎与模型配置">自检</button></div>' +
-        '<nav aria-label="仓库工具"><button id="diagnose">只读诊断</button><button id="fix">验证修复</button><button id="undo">撤销补丁</button></nav>' +
+        '<nav aria-label="仓库工具"><button id="diagnose">只读诊断</button><button id="fix">验证修复</button><button id="challenge">测试盲区</button><button id="undo">撤销补丁</button></nav>' +
         '<main id="thread" role="log"></main>' +
         '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>' +
         '<input id="keywords" maxlength="300" aria-label="本地检索词" placeholder="本地检索词（可选，如 delivery_fee）">' +

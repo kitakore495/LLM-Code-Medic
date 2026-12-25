@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.engine import diagnose, repair
 
-app = FastAPI(title="LLM Code Medic", version="7.2.0")
+app = FastAPI(title="LLM Code Medic", version="7.3.0")
 busy = threading.Lock()
 
 

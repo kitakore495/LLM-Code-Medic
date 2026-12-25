@@ -9,16 +9,24 @@ exports.run=async function(){
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-feature");
     const ctx={extensionPath:__dirname,subscriptions:[]};
+    let checked=false;
     let second=false,verify=false,apply=false,decisions=0;
     const view=register(ctx,{
         showQuickPick:async()=>second?"replay-follow":"replay-feature",
         showWarningMessage:async(msg,opts)=>{
+            if(msg.includes("检查测试盲区")){return "运行检查";}
             assert.ok(opts.detail.includes("shipping_fee"));
             return "生成预览";
         },
         showInformationMessage:async(msg,...buttons)=>{
+            if(msg.includes("检查 1/1 处") && msg.includes("测试未发现 0 处")){checked=true;}
             if(buttons.includes("运行验证")){return verify?"运行验证":"放弃";}
             if(buttons.includes("应用全部")){
+                if(verify && !apply && buttons.includes("检查测试盲区")){return "检查测试盲区";}
+                if(verify && !apply){
+                    assert.ok(msg.includes("测试未发现 2 处"),msg);
+                    console.log("MEDIC_PATCH_CHALLENGE_OK: two express branches survived");
+                }
                 decisions++;
                 assert.ok(msg.includes("2 条验收样例通过"));
                 return apply?"应用全部":"放弃";
@@ -32,6 +40,12 @@ exports.run=async function(){
     const text=()=>items.map(d=>d.getText());
     const originals=text();
     try{
+        const editor=await vscode.window.showTextDocument(items[0]);
+        editor.selection=new vscode.Selection(1,0,1,items[0].lineAt(1).text.length);
+        await vscode.commands.executeCommand("medic-design-test.challenge");
+        assert.ok(checked,"standalone selection challenge failed");
+        assert.deepEqual(text(),originals);
+        console.log("MEDIC_SELECTION_CHALLENGE_OK: threshold covered, no writes");
         await chat.receive({type:"draft",text:"shipping_label shipping_fee 增加加急选项"});
         await chat.receive({type:"design"});
         assert.ok(chat.sources.length>=2,chat.note);

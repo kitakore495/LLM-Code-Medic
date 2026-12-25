@@ -38,10 +38,11 @@ def compare(files, budget):
         baseline = preview(files, "src." + targets[0], budget, exact=True)
         ref = {"path": path, "line": line, "sha": digest(files[path])}
         try:
+            previous = trace(files, ref, budget, partial=False)
             result = trace(files, ref, budget)
         except ValueError:
-            result = {"sources": [], "code_chars": 0, "limited": True}
-        for mode, response in (("search", baseline), ("trace", result)):
+            previous = result = {"sources": [], "code_chars": 0, "limited": True}
+        for mode, response in (("search", baseline), ("full_only", previous), ("trace", result)):
             blocks = response["sources"]
             covered = [
                 any(s["path"] == p and s["start"] <= start and s["end"] >= end for s in blocks)
@@ -52,6 +53,10 @@ def compare(files, budget):
                 "targets": targets,
                 "mode": mode,
                 "covered": covered,
+                "headers": sum(
+                    any(s["path"] == p and s["start"] <= start <= s["end"] for s in blocks)
+                    for p, start, _ in required
+                ),
                 "all": all(covered),
                 "chars": response["code_chars"],
                 "blocks": len(blocks),

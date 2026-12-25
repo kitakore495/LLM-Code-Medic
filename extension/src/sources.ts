@@ -35,6 +35,7 @@ function constants(s:Source,sources:Source[]){
 }
 
 export function dependencies(s:Source,sources:Source[]){
+    if(s.symbols?.some(sym=>!sym.complete)){return " · 定义不完整，勿推断省略部分";}
     if(s.calls){
         return callees(s,sources).map(c=>" · L"+c.at+" 调用 ["+c.id+"]").join("")+
             constants(s,sources).map(t=>" · 读取 ["+t.id+"]").join("");

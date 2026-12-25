@@ -105,7 +105,7 @@ window.addEventListener("message",({data:s})=>{
     el("status").textContent=s.status;
     el("status").className=s.configured===false?"warn":"";
     el("health").disabled=s.checking;
-    for(const id of ["diagnose","fix","undo"]){el(id).disabled=s.busy;}
+    for(const id of ["diagnose","fix","undo","challenge"]){el(id).disabled=s.busy;}
     el("note").textContent=s.note;
     el("clip").hidden=el("remove").hidden=!s.selection;
     el("label").textContent="选区快照 · "+s.selection.length+" 字符";
@@ -138,5 +138,5 @@ draft.onkeydown=e=>{
     }
 };
 el("health").onclick=()=>send("health");
-for(const action of ["diagnose","fix","undo"]){el(action).onclick=()=>send("tool",{action});}
+for(const action of ["diagnose","fix","undo","challenge"]){el(action).onclick=()=>send("tool",{action});}
 send("ready");

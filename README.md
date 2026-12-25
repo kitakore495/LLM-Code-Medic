@@ -1,6 +1,16 @@
-# LLM Code Medic · V7.2
+# LLM Code Medic · V7.3
 
-适用于可信 Python 项目的 VS Code 编程助手，支持 Python 行内补全、自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
+**测试全绿，能挡住下一次改错吗？** Code Medic 可以在临时副本里把满 100 元免运费改成超过 100 元免运费。如果测试仍然通过，它会指出哪一行值得补测。无论代码来自你、其他编程助手还是 Code Medic，都能在 VS Code 中选中已保存的 Python 源码运行「检查测试盲区」。无需模型密钥。
+
+[试用测试盲区检查](extension/README.md#检查测试盲区) · [离线对照脚本](eval/challenge.py)
+
+也支持行内补全、仓库问答、多文件编辑、故障定位与修复。生成修改时先审查 Diff，再验证，最后决定是否写入。修复模式会先执行测试。只在可信项目上运行。
+
+### 把改动交给测试试一试
+
+在仓库根目录运行 python -m eval.challenge。脚本保持运费实现不变，对比基础测试、只加门槛测试、只加加急测试、两者都加四组情况。每组分别关掉加急分支、改变免运费比较符，报告哪些用例会失败。
+
+这种方法称为变异测试。可参考 [mutmut 的项目文档](https://mutmut.readthedocs.io/en/latest/index.html)。本项目自行实现了针对选区和候选补丁改动行的有限检查，复用自己的 pytest 副本与结果比对逻辑，没有引入 mutmut 依赖。仅覆盖少数条件，不替代全面测试或代码审查。
 
 [试用行内补全](extension/README.md#python-行内补全) · [试用加急配送功能编辑](extension/README.md#用自然语言修改多个文件) · [VS Code 快速上手](extension/README.md) · [离线示例](examples/checkout) · [配对评测](#配对评测)
 

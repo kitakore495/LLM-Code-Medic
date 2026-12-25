@@ -5,11 +5,11 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.2.0");
+    assert.equal(extension?.packageJSON.version,"7.3.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.2","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.3","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -18,6 +18,8 @@ exports.run=async()=>{
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-feature");
     const {DiagnosticWorker}=require(path.join(location,"medicClient"));
+    const {run}=require(path.join(location,"medicClient"));
+    const client={extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production};
     const worker=new DiagnosticWorker({extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production});
     try{
         const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");
@@ -28,6 +30,10 @@ exports.run=async()=>{
         const traced=await worker.query(root,"","",6000,"trace",[],{path:entry.path,sha:entry.sha,line});
         assert.deepEqual(traced.sources.map(s=>s.path),["shop/receipt.py","shop/fees.py"]);
         assert.equal(traced.sources[0].calls[0].line,traced.sources[1].symbols[0].line);
+        const fee=traced.sources[1];
+        const report=await run(client,["challenge",root,"--trusted"],JSON.stringify({path:fee.path,start:1,end:2,sha:fee.sha}));
+        assert.equal(report.probes[0].status,"CAUGHT");
+        console.log("MEDIC_INSTALLED_CHALLENGE_OK: threshold caught");
         console.log("MEDIC_TRACE_INSTALLED_OK: label to fee");
         console.log("MEDIC_AST_OK: complete definition from installed engine");
         await vscode.commands.executeCommand("medic.chat.focus");

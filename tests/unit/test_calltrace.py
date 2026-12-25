@@ -100,3 +100,17 @@ def test_literal_shared_and_shadowed():
         "FEE = 15\ndef price(): return FEE\nFEE = 20",
     ]:
         assert len(run({ROOT: code})) == 1
+
+
+def test_partial_dependency_uses_only_spare_budget():
+    files = {
+        ROOT: "from .rates import fee\ndef price(): return fee()",
+        "pkg/rates.py": "def fee():\n" + "    x = 1\n" * 100,
+    }
+    items = run(files, budget=300)
+    assert len(items) == 2 and not items[1]["symbols"][0]["complete"]
+    assert items[1]["text"].startswith("def fee():") and items[1]["text"].endswith("\n")
+    assert items[0]["calls"][0]["path"] == "pkg/rates.py"
+    ref = {"path": ROOT, "line": 2, "sha": digest(files[ROOT])}
+    previous = trace(files, ref, 300, partial=False)
+    assert len(previous["sources"]) == 1 and not previous["sources"][0]["calls"]

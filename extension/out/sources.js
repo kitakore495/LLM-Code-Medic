@@ -73,6 +73,9 @@ function constants(s, sources) {
     return sources.filter(t => t.path === s.path && s.reads?.includes(t.start) && !t.symbols?.length);
 }
 function dependencies(s, sources) {
+    if (s.symbols?.some(sym => !sym.complete)) {
+        return " · 定义不完整，勿推断省略部分";
+    }
     if (s.calls) {
         return callees(s, sources).map(c => " · L" + c.at + " 调用 [" + c.id + "]").join("") +
             constants(s, sources).map(t => " · 读取 [" + t.id + "]").join("");

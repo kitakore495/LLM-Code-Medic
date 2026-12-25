@@ -124,7 +124,7 @@ def targets(fn, bindings):
             yield paths[0], symbol, call.lineno
 
 
-def trace(files, ref, budget):
+def trace(files, ref, budget, *, partial=True):
     if not isinstance(ref, dict) or not 1 <= budget <= 6000:
         raise ValueError("追踪请求无效")
     path, line = ref["path"], ref["line"]
@@ -158,6 +158,7 @@ def trace(files, ref, budget):
     seen = {(path, line)}
     sources = []
     needed = defaultdict(list)
+    deferred = []
     limited = False
     while pending:
         p, fn, depth = pending.popleft()
@@ -166,6 +167,7 @@ def trace(files, ref, budget):
         if len(body) > budget:
             if not depth:
                 raise ValueError("入口函数超过预算，请提高上下文预算或保留普通检索")
+            deferred.append((p, fn))
             limited = True
             continue
         budget -= len(body)
@@ -211,9 +213,6 @@ def trace(files, ref, budget):
             if key not in seen:
                 seen.add(key)
                 pending.append((target, dest, depth + 1))
-    included = {(s["path"], s["symbols"][0]["line"]) for s in sources}
-    for source in sources:
-        source["calls"] = [c for c in source["calls"] if (c["path"], c["line"]) in included]
     # Never displace a complete function with optional module constants.
     for (p, line, name), users in needed.items():
         text = files[p].splitlines(True)[line - 1]
@@ -237,6 +236,41 @@ def trace(files, ref, budget):
             }
         )
         budget -= len(text)
+    # Spend spare capacity on genuine source lines, never a generated summary.
+    if partial and budget >= 100:
+        for i, (p, fn) in enumerate(deferred):
+            if len(sources) >= 12:
+                break
+            lines = files[p].splitlines(True)
+            start = fn.decorator_list[0].lineno if fn.decorator_list else fn.lineno
+            limit = budget // min(12 - len(sources), len(deferred) - i)
+            body = ""
+            end = start - 1
+            for ln in range(start, fn.end_lineno + 1):
+                if len(body) + len(lines[ln - 1]) > limit:
+                    break
+                body += lines[ln - 1]
+                end = ln
+            if end < fn.lineno:
+                continue
+            budget -= len(body)
+            sources.append(
+                {
+                    "path": p,
+                    "start": start,
+                    "end": end,
+                    "sha": digest(files[p]),
+                    "text": body,
+                    "editable": editable(p),
+                    "imports": [],
+                    "calls": [],
+                    "match": "预算不足，仅显示开头，不继续追踪",
+                    "symbols": [{"name": fn.name, "complete": False, "line": fn.lineno}],
+                }
+            )
+    included = {(s["path"], s["symbols"][0]["line"]) for s in sources if s["symbols"]}
+    for source in sources:
+        source["calls"] = [c for c in source["calls"] if (c["path"], c["line"]) in included]
     return {
         "status": "CONTEXT",
         "sources": sources,
