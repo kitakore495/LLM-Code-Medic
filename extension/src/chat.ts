@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import {spawn} from "node:child_process";
 import {randomBytes} from "node:crypto";
-import {Citation, Source, SourceSearch, checkSource, describe, openSource, pack, references} from "./sources";
+import {Citation, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, references} from "./sources";
 import {runtime} from "./medicClient";
 
 type Turn = { role: "assistant" | "user"; content: string };
@@ -67,7 +67,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         if(!this.ready){return;}
         void this.view?.webview.postMessage({type:"state",provider:this.provider,
             history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
-            sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match})),searching:this.searching,keywords:this.keywords,
+            sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
             selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,busy:!!this.active});
     }
 

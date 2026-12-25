@@ -13,7 +13,7 @@ def chat_context(root, query, budget):
     if not query.strip() or not 1 <= budget <= 6000:
         raise ValueError("请输入检索词，代码预算为 1 到 6000 字符")
     files = snapshot(root)
-    info, blocks = locate(files, query, "symptom", "", budget)
+    info, blocks = locate(files, query, "symptom", "", budget, include_imports=True)
     # Give each leading file a slot before returning secondary ranges.
     selected = []
     remaining = []
@@ -29,6 +29,16 @@ def chat_context(root, query, budget):
                 {**block, "sha": digest(files[path]), "match": row["match"] if i == 0 else ""}
             )
     sources = (selected + remaining)[:12]
+    paths = {s["path"] for s in sources}
+    imports = {r["path"]: r["imports"] for r in info["ranking"]}
+    for s in sources:
+        s["imports"] = list(
+            dict.fromkeys(
+                p
+                for n, p in imports[s["path"]]
+                if s["start"] <= n <= s["end"] and p in paths and p != s["path"]
+            )
+        )
     return {
         "status": "CONTEXT" if sources else "NEEDS_INPUT",
         "sources": sources,

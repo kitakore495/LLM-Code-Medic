@@ -13,13 +13,18 @@ from .workspace import SECRET, apply_edits, digest, snapshot
 _index = RepositoryIndex()
 
 
-def locate(files, error, variant, focus, budget=DEFAULT_BUDGET):
+def locate(files, error, variant, focus, budget=DEFAULT_BUDGET, *, include_imports=False):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
     stats = {}
     if variant in ("focused", "symptom"):
         rows, blocks, stats = _index.retrieve(
-            files, error, focus, budget, description=variant == "symptom"
+            files,
+            error,
+            focus,
+            budget,
+            description=variant == "symptom",
+            include_imports=include_imports,
         )
     else:
         rows = rank(files, error, variant, focus)

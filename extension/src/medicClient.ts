@@ -7,7 +7,7 @@ export interface Change {
 }
 export interface Check { snapshot?:string; cases: Record<string, string>; }
 export interface Excerpt {
-    path:string; start:number; end:number; sha:string; text:string; match:string;
+    path:string; start:number; end:number; sha:string; text:string; match:string; imports:string[];
 }
 export interface Result {
     sources?:Excerpt[];

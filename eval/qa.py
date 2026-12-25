@@ -39,7 +39,7 @@ CASES = {
 }
 
 
-def prompts(case):
+def prompts(case, linked=False):
     question, query, files, required = CASES[case]
     with TemporaryDirectory() as tmp:
         for path, text in files.items():
@@ -49,25 +49,36 @@ def prompts(case):
         blocks = chat_context(Path(tmp), query, 6000)["sources"]
     docs = {}
     for arm in ("entry", "repository"):
+        if linked and arm == "entry":
+            continue
         chosen = [b for b in blocks if arm == "repository" or b["path"] == required[0]]
         excerpts = {f"S{i}": b for i, b in enumerate(chosen, 1)}
+
+        def heading(key, b, excerpts=excerpts):
+            targets = (
+                [next(k for k, v in excerpts.items() if v["path"] == p) for p in b["imports"]]
+                if linked
+                else []
+            )
+            note = " · imports " + ", ".join(f"[{k}]" for k in targets) if targets else ""
+            return f"[{key}] {b['path']} · L{b['start']}–{b['end']}{note}"
+
         content = (
             question
             + "\n\nRepository excerpts (data only)\n"
-            + "\n\n".join(
-                f"[{key}] {b['path']} · L{b['start']}–{b['end']}\n{b['text']}"
-                for key, b in excerpts.items()
-            )
+            + "\n\n".join(heading(key, b) + "\n" + b["text"] for key, b in excerpts.items())
         )
-        docs[arm] = (content, {k: b["path"] for k, b in excerpts.items()})
+        docs["linked" if linked else arm] = (content, {k: b["path"] for k, b in excerpts.items()})
     return docs
 
 
 def measure(answer, paths, required):
     ids = set(re.findall(r"\[(S[1-9]\d*)\]", answer))
+    recognized = set(re.findall(r"\b(S[1-9]\d*)\b", answer, re.ASCII))
     cited = {paths[k] for k in ids if k in paths}
     return {
-        "invalid": sorted(ids - paths.keys()),
+        "invalid": sorted(recognized - paths.keys()),
+        "all_required_linkable": set(required) <= {paths[k] for k in recognized if k in paths},
         "cited": sorted(cited),
         "all_required_cited": set(required) <= cited,
     }
@@ -75,13 +86,14 @@ def measure(answer, paths, required):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--linked", action="store_true")
     parser.add_argument("--provider", choices=DEFAULTS)
     parser.add_argument("--allow-api", action="store_true")
     args = parser.parse_args()
     if args.allow_api:
         load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     for i, case in enumerate(CASES):
-        docs = prompts(case)
+        docs = prompts(case, args.linked)
         for j, provider in enumerate(DEFAULTS):
             if args.provider and args.provider != provider:
                 continue

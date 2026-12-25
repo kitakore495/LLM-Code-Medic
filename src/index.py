@@ -25,6 +25,7 @@ class Entry:
     frequencies: Counter
     definitions: dict = field(default_factory=lambda: defaultdict(list))
     calls: dict = field(default_factory=lambda: defaultdict(list))
+    imports: set = field(default_factory=set)
     links: list = field(default_factory=list)
     direct_calls: list = field(default_factory=list)
     spans: list = field(default_factory=list)
@@ -42,7 +43,14 @@ def analyze(path, text, sha, namespace):
     except (SyntaxError, RecursionError):
         entry.parsed = False
         return entry
-    bind_edges(path, tree, namespace, "graph", lambda *args: entry.links.append(args))
+    bind_edges(
+        path,
+        tree,
+        namespace,
+        "graph",
+        lambda *args: entry.links.append(args),
+        lambda n, dest: entry.imports.add((n, dest)),
+    )
 
     spans = []
     stack = [(tree, (), None)]
@@ -219,6 +227,7 @@ class RepositoryIndex:
         description=False,
         local_calls=True,
         adaptive=True,
+        include_imports=False,
     ):
         if not 1 <= budget <= MAX_BUDGET:
             raise ValueError(f"字符预算须在 1 到 {MAX_BUDGET} 之间")
@@ -234,6 +243,9 @@ class RepositoryIndex:
                 self.function_index = FunctionSearch(self.entries)
             indexed = perf_counter()
             rows, anchors = self._search(error, focus, description, local_calls)
+            if include_imports:
+                for row in rows[:FILE_LIMIT]:
+                    row["imports"] = sorted(self.entries[row["path"]].imports)
             stats = {
                 "files": len(self.entries),
                 "functions": sum(len(e.spans) for e in self.entries.values()),

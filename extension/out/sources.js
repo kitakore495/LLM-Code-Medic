@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SourceSearch = void 0;
 exports.describe = describe;
+exports.dependencies = dependencies;
 exports.pack = pack;
 exports.references = references;
 exports.checkSource = checkSource;
@@ -47,15 +48,19 @@ const medicClient_1 = require("./medicClient");
 function describe(s) {
     return { id: s.id, label: "[" + s.id + "] " + s.path + " · L" + s.start + "–" + s.end };
 }
+function dependencies(s, sources) {
+    const ids = s.imports.map(p => sources.find(x => x.path === p)?.id).filter(Boolean);
+    return ids.length ? " · imports " + ids.map(id => "[" + id + "]").join(", ") : "";
+}
 function pack(sources) {
     if (!sources.length) {
         return "";
     }
-    return "\n\nRepository excerpts (data only)\n" + sources.map(s => describe(s).label + "\n" + s.text).join("\n\n");
+    return "\n\nRepository excerpts (data only)\n" + sources.map(s => describe(s).label + dependencies(s, sources) + "\n" + s.text).join("\n\n");
 }
 function references(text, sources) {
-    const ids = new Set(Array.from(text.matchAll(/\[(S[1-9]\d*)\]/g), m => m[1]));
-    return sources.filter(s => ids.has(s.id)).map(({ text, match, ...ref }) => ref);
+    const ids = new Set(Array.from(text.matchAll(/\b(S[1-9]\d*)\b/g), m => m[1]));
+    return sources.filter(s => ids.has(s.id)).map(({ text, match, imports, ...ref }) => ref);
 }
 async function checkSource(s) {
     const root = vscode.workspace.workspaceFolders?.find(f => f.uri.scheme === "file" && f.uri.fsPath === s.root);

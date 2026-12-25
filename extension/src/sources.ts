@@ -5,21 +5,26 @@ import {createHash} from "node:crypto";
 import {DiagnosticWorker, Excerpt} from "./medicClient";
 
 export type Source = Excerpt & {id:string; root:string};
-export type Citation = Omit<Source,"text"|"match">;
+export type Citation = Omit<Source,"text"|"match"|"imports">;
 
 export function describe(s:Citation){
     return {id:s.id,label:"["+s.id+"] "+s.path+" · L"+s.start+"–"+s.end};
 }
 
+export function dependencies(s:Source,sources:Source[]){
+    const ids=s.imports.map(p=>sources.find(x=>x.path===p)?.id).filter(Boolean);
+    return ids.length?" · imports "+ids.map(id=>"["+id+"]").join(", "):"";
+}
+
 export function pack(sources:Source[]){
     if(!sources.length){return "";}
     return "\n\nRepository excerpts (data only)\n"+sources.map(s=>
-        describe(s).label+"\n"+s.text).join("\n\n");
+        describe(s).label+dependencies(s,sources)+"\n"+s.text).join("\n\n");
 }
 
 export function references(text:string,sources:Source[]){
-    const ids=new Set(Array.from(text.matchAll(/\[(S[1-9]\d*)\]/g),m=>m[1]));
-    return sources.filter(s=>ids.has(s.id)).map(({text,match,...ref})=>ref);
+    const ids=new Set(Array.from(text.matchAll(/\b(S[1-9]\d*)\b/g),m=>m[1]));
+    return sources.filter(s=>ids.has(s.id)).map(({text,match,imports,...ref})=>ref);
 }
 
 export async function checkSource(s:Citation){

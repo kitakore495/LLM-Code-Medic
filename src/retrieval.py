@@ -45,7 +45,7 @@ def graph(files, variant):
     return edges
 
 
-def bind_edges(p, tree, paths, variant, link):
+def bind_edges(p, tree, paths, variant, link, record_import=None):
     """Resolve a single module against a fixed namespace."""
     bindings = defaultdict(set)
     for node in tree.body:
@@ -75,6 +75,8 @@ def bind_edges(p, tree, paths, variant, link):
             if len(paths.get(module, [])) != 1:
                 continue
             target = paths[module][0]
+            if record_import is not None:
+                record_import(node.lineno,target)
             link(p, target, 0.8, f"import L{node.lineno}")
             if variant == "graph":
                 link(target, p, 0.6, f"imported by L{node.lineno}")

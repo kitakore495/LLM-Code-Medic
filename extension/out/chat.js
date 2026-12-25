@@ -116,7 +116,7 @@ class Chat {
         }
         void this.view?.webview.postMessage({ type: "state", provider: this.provider,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),
-            sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, match: s.match })), searching: this.searching, keywords: this.keywords,
+            sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
             selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, busy: !!this.active });
     }
     cancel() {
