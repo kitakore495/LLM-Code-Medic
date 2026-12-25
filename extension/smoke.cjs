@@ -75,10 +75,12 @@ exports.run = async function() {
     assert.ok(attempts[0].item.label.includes("REJECTED"));
     assert.ok(attempts[1].item.label.includes("VERIFIED"));
     assert.ok(attempts[1].children.some(n=>n.item.label==="复测通过"));
-    source="replay";
+    source="replay-combine";
     confirm="应用全部";
     await command("fix");
     assert.deepEqual(errors,[]);
+    assert.ok(view.getChildren().some(n=>n.item.label==="本地组合 · VERIFIED"));
+    source="replay";
     assert.deepEqual(await read(),originals.map(s=>s.replace("> FREE_FROM",">= FREE_FROM")));
     await command("undo");
     assert.deepEqual(errors,[]);

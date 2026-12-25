@@ -29,6 +29,7 @@ class Request(Query):
     send_code: Literal[True]
     attempts: Literal[1, 2] = 1
     repeat: bool = False
+    combine: bool = False
 
 
 def workspace(token):
@@ -80,4 +81,5 @@ def fix(query: Request, x_medic_token: str = Header("")):
         focus=query.focus,
         attempts=query.attempts,
         repeat=query.repeat,
+        combine=query.combine,
     )

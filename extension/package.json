@@ -120,6 +120,12 @@
                     "scope": "application",
                     "description": "在线修复最多请求次数。第二轮发送失败编辑和测试反馈。"
                 },
+                "codeMedic.combineEdits": {
+                    "type": "boolean",
+                    "default": false,
+                    "scope": "application",
+                    "description": "两轮未通过时，允许在新副本中额外验证修改不同文件且测试结果互补的候选组合。"
+                },
                 "codeMedic.repeatChecks": {
                     "type": "boolean",
                     "default": false,

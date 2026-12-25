@@ -144,26 +144,30 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
         }
         if (repair) {
-            const provider = await dialogs.showQuickPick(["replay", "replay-feedback", "deepseek", "gemini"], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
+            const provider = await dialogs.showQuickPick(["replay", "replay-feedback", "replay-combine", "deepseek", "gemini"], { title: "选择补丁来源，replay 仅用于 checkout 示例" });
             if (!provider) {
                 return;
             }
             const offline = provider.startsWith("replay");
             const config = vscode.workspace.getConfiguration("codeMedic", folder.uri);
-            const rounds = provider === "replay-feedback" ? 2 : offline ? 1 : config.get("maxAttempts", 1) === 2 ? 2 : 1;
-            const repeat = provider === "replay-feedback" || config.get("repeatChecks", false);
+            const rounds = provider === "replay-combine" || provider === "replay-feedback" ? 2 : offline ? 1 : config.get("maxAttempts", 1) === 2 ? 2 : 1;
+            const combine = provider === "replay-combine" || (!offline && rounds === 2 && config.get("combineEdits", false));
+            if (combine) {
+                args.push("--combine");
+            }
+            const repeat = provider === "replay-combine" || provider === "replay-feedback" || config.get("repeatChecks", false);
             args.push("--attempts", String(rounds));
             if (repeat) {
                 args.push("--repeat");
             }
             const msg = offline ? "离线回放将执行示例补丁和项目测试。" :
                 "将向 " + provider + " 发送代码片段和错误日志，并在本机执行模型生成的代码。可能产生费用。";
-            if (await dialogs.showWarningMessage(root + "\n" + msg + " 最多 " + rounds + " 轮。" + (rounds === 2 && !offline ? "第二轮将发送失败编辑及测试反馈。" : "") + (repeat ? "会复测基线和通过的补丁。" : "") + " 临时副本不隔离系统权限。", { modal: true }, "继续") !== "继续") {
+            if (await dialogs.showWarningMessage(root + "\n" + msg + " 最多 " + rounds + " 轮。" + (rounds === 2 && !offline ? "第二轮将发送失败编辑及测试反馈。" : "") + (combine ? "可能额外测试一次本地组合。" : "") + (repeat ? "会复测基线和通过的补丁。" : "") + " 临时副本不隔离系统权限。", { modal: true }, "继续") !== "继续") {
                 return;
             }
             args.push("--trusted");
             if (offline) {
-                args.push("--replay", path.join(path.dirname(ctx.extensionPath), "examples/checkout", rounds === 2 ? "retry.json" : "replay.json"));
+                args.push("--replay", path.join(path.dirname(ctx.extensionPath), "examples/checkout", combine ? "combine.json" : rounds === 2 ? "retry.json" : "replay.json"));
             }
             else {
                 args.push("--provider", provider);
@@ -172,7 +176,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         const query = error;
         view.state(repair ? "正在验证补丁" : "正在建立索引");
         const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, progress => repair ? (0, medicClient_1.run)(ctx, args, query, (stage, round) => {
-            const names = { baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "请求模型", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
+            const names = { combine: "本地组合互补修改", baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "请求模型", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
             if (!Object.hasOwn(names, stage)) {
                 return;
             }

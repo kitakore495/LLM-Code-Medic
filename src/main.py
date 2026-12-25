@@ -40,6 +40,11 @@ def main():
     parser.add_argument(
         "--events", action="store_true", help="Write repair progress as JSON lines on stderr"
     )
+    parser.add_argument(
+        "--combine",
+        action="store_true",
+        help="Retest complementary disjoint edits after two rejected candidates",
+    )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -75,6 +80,7 @@ def main():
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
                 attempts=args.attempts,
                 repeat=args.repeat,
+                combine=args.combine,
                 progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))
                 if args.events
                 else None,

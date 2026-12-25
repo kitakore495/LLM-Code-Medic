@@ -90,7 +90,7 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
             }
             if(a.reason){tests.push(branch(a.reason,"info"));}
             if(a.repeat_check){tests.push(branch(a.status==="VERIFIED"?"复测通过":"复测未通过","beaker"));}
-            const title="第 "+a.round+" 轮 · "+(a.served||a.model||a.provider||"离线回放")+" · "+(a.status??"");
+            const title=(a.provider==="local"?"本地组合":"第 "+a.round+" 轮 · "+(a.served||a.model||a.provider||"离线回放"))+" · "+(a.status??"");
             rows.push(branch(title,"beaker",
                 a.usage?.total_tokens ? a.usage.total_tokens+" tokens" : "",tests));
         }

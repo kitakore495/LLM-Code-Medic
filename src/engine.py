@@ -157,6 +157,21 @@ def checked_candidate(files, blocks, answer):
     return candidate, change
 
 
+def complementary(first, second):
+    """Both patches were checked against one immutable baseline."""
+    if set(first["edited"]) & set(second["edited"]):
+        return False
+    a, b = first["delta"], second["delta"]
+    if any(d[k] for d in (a, b) for k in ("regressions", "new_skips", "missing", "added")):
+        return False
+    return bool(
+        a["remaining"]
+        and b["remaining"]
+        and set(a["remaining"]) <= set(b["fixed"])
+        and set(b["remaining"]) <= set(a["fixed"])
+    )
+
+
 def repair(
     root,
     error="",
@@ -169,6 +184,7 @@ def repair(
     focus="",
     attempts=1,
     repeat=False,
+    combine=False,
     progress=None,
 ):
     if not 1 <= budget <= MAX_BUDGET:
@@ -220,9 +236,11 @@ def repair(
         return {**result, "status": "NEEDS_INPUT", "reason": "没有找到可编辑证据"}
     payload = {"failure": failure[:6000], "files": blocks}
     seen = set()
-    for number in range(1, limit + 1):
-        emit("generate" if replay is None else "replay", number)
-        attempt = {"round": number, "provider": provider or "replay"}
+    history = []
+    for number in range(1, limit + 1 + int(bool(combine and limit == 2))):
+        merging = number > limit
+        emit("combine" if merging else "generate" if replay is None else "replay", number)
+        attempt = {"round": number, "provider": "local" if merging else provider or "replay"}
         result["attempts"].append(attempt)
 
         def stop(status, reason, attempt=attempt):
@@ -230,7 +248,9 @@ def repair(
             attempt.update(status=status, reason=reason)
             return result
 
-        if replay is None:
+        if merging:
+            answer = {"edits": history[0] + history[1]}
+        elif replay is None:
             if SECRET.search(payload["failure"]) or SECRET.search(str(payload.get("feedback", ""))):
                 return stop("REJECTED", "报错中可能有密钥，已阻止发送")
             try:
@@ -270,7 +290,10 @@ def repair(
             return result
         if any(delta[k] for k in ("missing", "added", "new_skips")):
             return stop("REJECTED", "测试集合改变或出现新跳过，已阻止应用")
-        if not (delta["remaining"] or delta["regressions"]) or number == limit:
+        history.append(answer["edits"])
+        if combine and number == limit == 2 and complementary(*result["attempts"]):
+            continue
+        if not (delta["remaining"] or delta["regressions"]) or number >= limit:
             return stop("REJECTED", "候选未通过验证，已停止")
         emit("feedback", number)
         payload = {**payload, "feedback": retry_feedback(delta, answer["edits"], after)}
