@@ -147,6 +147,30 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw new Error("存在未保存的内容，请先保存再运行");
         }
         const editor=vscode.window.activeTextEditor;
+        if(action==="reduce"){
+            if(!focus || !editor || editor.document.uri.toString()!==target?.toString()){
+                throw new Error("请打开目标 Python 文件");
+            }
+            const sha=hash(editor.document.getText());
+            const name=await dialogs.showInputBox({prompt:"当前文件中的公开同步函数名，接收一个位置参数"});
+            if(!name){return;}
+            const inputJson=await dialogs.showInputBox({prompt:'触发异常的 JSON 列表或字符串，例如 [0,1,2] 或 "abc"。请勿输入敏感信息'});
+            if(!inputJson){return;}
+            const consent=await dialogs.showWarningMessage("缩减故障输入 · "+focus+" · "+name,{
+                modal:true,detail:"仅限可信代码。按本机权限在临时副本中导入并运行函数，最多 48 次，每次限 2 秒。代码仍可访问网络和本机文件。结果会显示在本地输出面板。"
+            },"运行缩减");
+            if(consent!=="运行缩减"){return;}
+            const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在缩减故障输入"},
+                ()=>run(ctx,["reduce",root,"--trusted"],JSON.stringify({path:focus,name,inputJson,sha})));
+            const r=result.reduction;
+            if(!r){throw new Error(result.reason??"无法复现");}
+            const state={minimal:"单步不可再删",budget:"达到执行上限",inconclusive:"部分执行不确定"}[r.status];
+            output.appendLine(focus+" · "+name+" · "+r.failure);
+            output.appendLine("快照输入长度 "+r.original+" → "+Array.from(r.value as Iterable<unknown>).length+" · "+r.calls+" 次执行 · "+state);
+            output.appendLine(r.valueJson);
+            output.show(true);
+            return;
+        }
         if(action==="challenge"){
             if(!editor || !focus || editor.document.uri.toString()!==target?.toString() || editor.selections.length!==1){
                 throw new Error("请打开单个 Python 源文件，选择要检查的行或留空检查全文件");
@@ -345,7 +369,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw e;
         }finally{busy=false;}
     }
-    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge"]) {
+    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;

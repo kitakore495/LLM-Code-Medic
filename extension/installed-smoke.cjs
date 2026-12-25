@@ -5,11 +5,11 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.4.0");
+    assert.equal(extension?.packageJSON.version,"7.5.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.4","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.5","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -22,6 +22,14 @@ exports.run=async()=>{
     const client={extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production};
     const worker=new DiagnosticWorker({extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production});
     try{
+        assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.reduce"));
+        require("node:fs").writeFileSync(path.join(root,"sample_reduce.py"),
+            "def check(x):\n    if '!' in x: raise ValueError()\n",{flag:"wx"});
+        const reduced=await run(client,["reduce",root,"--trusted"],JSON.stringify({
+            path:"sample_reduce.py",name:"check",inputJson:'"abc!xyz"'}));
+        assert.equal(reduced.reduction.valueJson,'"!"');
+        assert.equal(reduced.reduction.status,"minimal");
+        console.log("MEDIC_REDUCE_OK",JSON.stringify(reduced));
         const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");
         assert.ok(result.sources.some(r=>r.path==="shop/receipt.py"));
         assert.ok(result.sources.some(r=>r.symbols?.some(s=>s.name==="shipping_fee" && s.complete)));

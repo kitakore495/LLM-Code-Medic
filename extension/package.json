@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "7.4.0",
+    "version": "7.5.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -29,6 +29,11 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {
+                "command":"llm-code-medic.reduce",
+                "title":"Code Medic: 缩减故障输入",
+                "enablement":"editorLangId == python && resourceScheme == file && isWorkspaceTrusted"
+            },
             {
                 "command":"llm-code-medic.challenge",
                 "title":"Code Medic: 检查测试盲区",
