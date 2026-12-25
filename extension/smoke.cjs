@@ -17,10 +17,14 @@ exports.run = async function() {
     const originals = items.map(uri=>fs.readFileSync(uri.fsPath,"utf8"));
     const ctx={extensionPath:__dirname,subscriptions:[]};
     let confirm="放弃", errors=[], interfere=false;
+    let asked=false;
     const view=register(ctx,{
         showInputBox:async opts=>opts.value===""?"delivery fee":"threshold",
-        showQuickPick:async()=>"replay",
-        showWarningMessage:async()=>"继续",
+        showQuickPick:async opts=>opts.includes("replay")?"replay":"gemini",
+        showWarningMessage:async(msg,opts)=>{
+            if(opts.detail){asked=true;assert.equal(opts.detail,"delivery fee");return undefined;}
+            return "继续";
+        },
         showInformationMessage:async(message,...actions)=>{
             if(interfere && actions.length){
                 const edit=new vscode.WorkspaceEdit();
@@ -48,6 +52,9 @@ exports.run = async function() {
     }
     await command("diagnose");
     assert.ok(view.getChildren().some(n=>n.item.description?.includes("重建 0")));
+    await command("suggest");
+    assert.ok(asked);
+    assert.deepEqual(errors,[]);
     await command("symptom");
     assert.deepEqual(errors,[]);
     const results=view.getChildren().find(n=>n.item.label==="定位依据");
@@ -84,5 +91,5 @@ exports.run = async function() {
         console.log("MEDIC_CONFLICT_OK");
     }
     for(const d of ctx.subscriptions)d.dispose();
-    console.log("MEDIC_COMMANDS_OK: diagnose, cancel, apply, undo");
+    console.log("MEDIC_COMMANDS_OK: diagnose, decline online suggestions, symptom, select, cancel, apply, undo");
 };
