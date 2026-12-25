@@ -343,7 +343,11 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
             const notice = verified.status === "VERIFIED" ? "原测试与 " + acceptance.length + " 条验收样例通过" : "仅原测试通过，未验证新需求";
             const applied = await applyReviewed(folder, items, verified, notice);
-            return applied ? notice + "，已应用到编辑器，可撤销" : notice + "，未写入";
+            if (!applied) {
+                return notice + "，未写入";
+            }
+            const ranges = items.map(({ old, change }) => (0, sources_1.changedRange)(change.path, change.after, old, change.text));
+            return { notice: notice + "，已应用到编辑器，可撤销。保存后可接续。", follow: { root, refs: ranges } };
         }
         catch (e) {
             view.mark("操作已停止");

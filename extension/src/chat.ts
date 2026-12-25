@@ -1,10 +1,10 @@
 import * as vscode from "vscode";
 import {spawn} from "node:child_process";
 import {randomBytes} from "node:crypto";
-import {Citation, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, reachable, references} from "./sources";
+import {Citation, Follow, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, reachable, references} from "./sources";
 import {runtime} from "./medicClient";
 
-type Designer=(task:string,sources:Source[],provider:string,checks:string)=>Promise<string>;
+type Designer=(task:string,sources:Source[],provider:string,checks:string)=>Promise<string|{notice:string;follow:Follow}>;
 type Turn = { role: "assistant" | "user"; content: string };
 type Request = { provider: string; messages: Turn[] };
 type Transport = (ctx:vscode.ExtensionContext, req:Request, signal:AbortSignal,
@@ -52,6 +52,8 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     private citations=new Map<Turn,Citation[]>();
     private searching=false;
     private editing=false;
+    private follow?:Follow;
+    private removed=false;
     private checks="";
     private keywords="";
     private selection="";
@@ -71,7 +73,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         void this.view?.webview.postMessage({type:"state",provider:this.provider,
             history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
             sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
-            selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,checks:this.checks,editing:this.editing,busy:!!this.active||this.editing});
+            follow:this.follow?.refs.map(r=>r.path),removed:this.removed,selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,checks:this.checks,editing:this.editing,busy:!!this.active||this.editing});
     }
 
     private cancel(){
@@ -84,6 +86,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
 
     private reset(){
         this.cancel();
+        this.follow=undefined;this.removed=false;
         this.checks="";
         this.history=[];
         this.citations.clear();this.sources=[];this.keywords="";
@@ -127,19 +130,19 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         this.render();
     }
 
-    private async retrieve(text:string){
+    private async retrieve(text:string,follow?:Follow){
         this.sources=[];
         this.draft=text;
         const q=this.keywords.trim()||text.trim();
-        if(!q){this.note="请先输入问题，建议包含函数名或英文关键词";this.render();return;}
+        if(!q && !follow){this.note="请先输入问题，建议包含函数名或英文关键词";this.render();return;}
         const controller=new AbortController();
         this.active=controller;this.searching=true;
         this.note="正在本地检索…";this.render();
         try{
-            const found=await this.search.lookup(q,controller.signal);
+            const found=await this.search.lookup(follow?"":q,controller.signal,follow);
             if(controller.signal.aborted){return;}
-            this.sources=found;
-            this.note=found.length?"已附加本轮片段，请检查后发送":"没有匹配的片段，请补充源码关键词";
+            this.sources=found;this.removed=false;
+            this.note=found.length?(follow?"已从磁盘读取上次改动附近的代码，请检查片段":"已附加本轮片段，请检查后发送"):"没有匹配的片段，请补充源码关键词";
         }catch(e){
             if(!controller.signal.aborted){this.note=e instanceof Error?e.message:"检索失败";}
         }finally{
@@ -157,14 +160,27 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         }
         if(this.active||this.editing){return;}
         if(m.type==="checks" && typeof m.text==="string"){this.checks=m.text.slice(0,3000);return;}
+        if(m.type==="follow" && this.follow){
+            return this.retrieve(this.draft,this.follow);
+        }
         if(m.type==="design" && this.design){
-            if(!this.draft.trim() || !this.sources.length || this.selection){
-                this.note="请输入需求并检索仓库。生成修改仅使用仓库片段，请移除手动选区。";
+            if(!this.draft.trim() || this.selection){
+                this.note="请输入需求。生成修改仅使用仓库片段，请移除手动选区。";
                 this.render();return;
+            }
+            if(!this.sources.length){
+                if(this.removed){this.note="片段已移除，请主动重新检索或接续。";this.render();return;}
+                // A first click retrieves locally. Only a second click can open the provider dialog.
+                return this.retrieve(this.draft);
             }
             this.editing=true;this.note="正在准备修改预览";this.render();
             try{
-                this.note=await this.design(this.draft.trim(),this.sources.slice(),this.provider,this.checks);
+                const result=await this.design(this.draft.trim(),this.sources.slice(),this.provider,this.checks);
+                if(typeof result==="string"){this.note=result;}
+                else{
+                    this.note=result.notice;this.follow=result.follow;
+                    this.draft="";this.checks="";this.keywords="";this.sources=[];this.removed=false;
+                }
             }catch(error){this.note=error instanceof Error?error.message:"修改停止";}
             finally{this.editing=false;this.render();}
             return;
@@ -180,10 +196,10 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         }
         if(m.type==="drop"){
             this.sources=this.sources.filter(s=>s.id!==m.id);
-            this.note="已移除片段";this.render();return;
+            this.removed=true;this.note="已移除片段";this.render();return;
         }
         if(m.type==="discard"){
-            this.sources=[];this.note="已移除本轮仓库片段";this.render();return;
+            this.sources=[];this.removed=true;this.note="已移除本轮仓库片段";this.render();return;
         }
         if(m.type==="open"){
             const source=this.sources.find(s=>s.id===m.id) ??
@@ -197,7 +213,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         if(m.type==="attach"){return this.attach();}
         if(m.type==="remove"){this.selection="";this.note="";this.render();return;}
         if(m.type==="provider" && ["deepseek","gemini"].includes(m.value)){
-            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";}
+            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.follow=undefined;this.removed=false;this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";}
             this.render();return;
         }
         if(m.type!=="ask" || typeof m.text!=="string" || !m.text.trim() || m.text.length>3000){return;}
@@ -238,7 +254,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             const refs=references(this.partial,sources);
             if(refs.length){this.citations.set(reply,refs);}
             this.sources=[];
-            this.selection="";this.keywords="";this.draft="";this.note=model+(sources.length?(refs.length?" · "+refs.length+" 处引用，请核对原文":" · 未匹配本轮引用"):" · 仅保留最近三轮");
+            this.removed=false;this.selection="";this.keywords="";this.draft="";this.note=model+(sources.length?(refs.length?" · "+refs.length+" 处引用，请核对原文":" · 未匹配本轮引用"):" · 仅保留最近三轮");
         } catch(e){
             if(!controller.signal.aborted){this.note=e instanceof Error?e.message:"提问失败";}
         } finally {
@@ -268,7 +284,7 @@ function html(nonce:string,source:string,css:string,js:string){
         '<textarea id="draft" aria-label="问题" rows="4" maxlength="3000" placeholder="询问代码或描述问题…"></textarea>'+
         '<details id="contract"><summary>修改验收 · 可选，仅本机</summary><small>每项为 [模块.函数, 参数数组, 预期值]。旧代码需至少一项不通过。</small>'+
         '<textarea id="checks" rows="3" maxlength="3000" aria-label="验收样例" placeholder=\'[[&quot;shop.fees.shipping_fee&quot;,[120,true],15]]\'></textarea></details>'+
-        '<div class="actions"><button id="design">生成修改</button><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>'+
+        '<div class="actions"><button id="follow" hidden>接续上次</button><button id="design">生成修改</button><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>'+
         '<button id="stop" hidden>停止</button><button id="ask">发送 ↵</button></div>'+
         '<small>Enter 只读提问 · 生成修改需单独审查</small></footer>'+
         '<script nonce="'+nonce+'" src="'+js+'"></script></body></html>';

@@ -2,6 +2,7 @@ import {spawn} from "node:child_process";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
+export type ChangedRange = Pick<Excerpt,"path"|"sha"|"start"|"end">;
 export interface Change {
     path: string; before: string; after: string; text: string; warnings: string[];
 }
@@ -105,13 +106,13 @@ export class DiagnosticWorker implements vscode.Disposable {
         });
         child.stderr.resume();
     }
-    query(root:string,focus:string,error:string,budget:number,variant="focused"):Promise<Result>{
+    query(root:string,focus:string,error:string,budget:number,variant="focused",refs?:ChangedRange[]):Promise<Result>{
         if(this.pending) {return Promise.reject(new Error("诊断正在执行"));}
         clearTimeout(this.idle);
         if(!this.process){this.start();}
         return new Promise((resolve,reject)=>{
             this.pending={resolve,reject,timer:setTimeout(()=>this.stop("诊断超时"),60000)};
-            this.process!.stdin.write(JSON.stringify({root,focus,error,budget,variant})+"\n","utf8");
+            this.process!.stdin.write(JSON.stringify({root,focus,error,budget,variant,refs})+"\n","utf8");
         });
     }
 }

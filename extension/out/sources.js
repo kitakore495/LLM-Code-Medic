@@ -34,6 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SourceSearch = void 0;
+exports.changedRange = changedRange;
 exports.describe = describe;
 exports.dependencies = dependencies;
 exports.reachable = reachable;
@@ -46,6 +47,19 @@ const path = __importStar(require("node:path"));
 const promises_1 = require("node:fs/promises");
 const node_crypto_1 = require("node:crypto");
 const medicClient_1 = require("./medicClient");
+function changedRange(path, sha, before, after) {
+    const split = (s) => s.split(/(?<=\n)/);
+    const a = split(before), b = split(after);
+    let first = 0, suffix = 0;
+    while (first < a.length && first < b.length && a[first] === b[first]) {
+        first++;
+    }
+    while (suffix < Math.min(a.length, b.length) - first && a.at(-1 - suffix) === b.at(-1 - suffix)) {
+        suffix++;
+    }
+    const start = Math.max(1, Math.min(first + 1, b.length));
+    return { path, sha, start, end: Math.max(start, b.length - suffix) };
+}
 function describe(s) {
     return { id: s.id, label: "[" + s.id + "] " + s.path + " · L" + s.start + "–" + s.end };
 }
@@ -113,7 +127,7 @@ class SourceSearch {
     serial = 0;
     constructor(ctx) { this.worker = new medicClient_1.DiagnosticWorker(ctx); }
     dispose() { this.worker.dispose(); }
-    async lookup(query, signal) {
+    async lookup(query, signal, follow) {
         if (!vscode.workspace.isTrusted) {
             throw new Error("请先信任工作区");
         }
@@ -121,7 +135,7 @@ class SourceSearch {
         if (!folders.length) {
             throw new Error("请打开本地 Python 工作区");
         }
-        const root = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick({ placeHolder: "选择要检索的项目" });
+        const root = follow ? folders.find(f => f.uri.fsPath === follow.root) : folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick({ placeHolder: "选择要检索的项目" });
         if (!root || root.uri.scheme !== "file" || signal.aborted) {
             return [];
         }
@@ -132,7 +146,7 @@ class SourceSearch {
         const stop = () => this.worker.dispose();
         signal.addEventListener("abort", stop, { once: true });
         try {
-            const result = await this.worker.query(root.uri.fsPath, "", query, budget, "context");
+            const result = await this.worker.query(root.uri.fsPath, "", query, budget, follow ? "follow" : "context", follow?.refs);
             if (result.status === "ERROR") {
                 throw new Error(result.reason || "检索失败");
             }

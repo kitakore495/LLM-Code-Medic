@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from .engine import diagnose, locate
-from .workspace import digest, snapshot
+from .workspace import SECRET, digest, editable, snapshot
 
 
 def chat_context(root, query, budget):
@@ -47,6 +47,75 @@ def chat_context(root, query, budget):
     }
 
 
+def follow_context(root, refs, budget):
+    """Re-read changed lines from a saved snapshot. Never reuse previous text."""
+    if not isinstance(refs, list) or not 1 <= len(refs) <= 3 or not 1 <= budget <= 6000:
+        raise ValueError("接续范围或预算无效")
+    files = snapshot(root)
+    windows = []
+    seen = set()
+    for ref in refs:
+        if not isinstance(ref, dict):
+            raise TypeError("接续引用无效")
+        path = ref["path"]
+        if (
+            not isinstance(path, str)
+            or path in seen
+            or path not in files
+            or not editable(path)
+            or SECRET.search(files[path])
+            or digest(files[path]) != ref["sha"]
+        ):
+            raise ValueError("上次修改已改变或撤销，请重新检索")
+        seen.add(path)
+        lines = files[path].splitlines(True)
+        start, end = ref["start"], ref["end"]
+        if type(start) is not int or type(end) is not int or not 1 <= start <= end <= len(lines):
+            raise ValueError("接续行号无效，请重新检索")
+        # Reserve both ends even when edits are far apart.
+        for i in dict.fromkeys([start - 1, end - 1]):
+            budget -= len(lines[i])
+        anchors = {start - 1, end - 1}
+        windows.append((path, lines, anchors, anchors.copy()))
+    if budget < 0:
+        raise ValueError("字符预算不足以覆盖改动位置，请手动检索")
+    # One neighbouring line per boundary per round. Never jump across a long line.
+    while True:
+        grew = False
+        for _, lines, selected, frontier in windows:
+            adjacent = sorted({j for i in frontier for j in (i - 1, i + 1)} - selected)
+            frontier.clear()
+            for j in adjacent:
+                if 0 <= j < len(lines) and len(lines[j]) <= budget:
+                    frontier.add(j)
+                    selected.add(j)
+                    budget -= len(lines[j])
+                    grew = True
+        if not grew:
+            break
+    sources = []
+    for path, lines, selected, _ in windows:
+        for i in sorted(selected):
+            if not sources or sources[-1]["path"] != path or sources[-1]["end"] != i:
+                sources.append(
+                    {
+                        "path": path,
+                        "sha": digest(files[path]),
+                        "start": i + 1,
+                        "match": "上次应用的修改附近",
+                        "imports": [],
+                        "text": "",
+                    }
+                )
+            sources[-1]["end"] = i + 1
+            sources[-1]["text"] += lines[i]
+    return {
+        "status": "CONTEXT",
+        "sources": sources,
+        "code_chars": sum(len(s["text"]) for s in sources),
+    }
+
+
 def handle(line):
     try:
         query = json.loads(line)
@@ -59,6 +128,8 @@ def handle(line):
         if not isinstance(error, str) or not isinstance(focus, str) or type(budget) is not int:
             raise TypeError("Invalid request type")
         variant = query.get("variant", "focused")
+        if variant == "follow":
+            return follow_context(root, query["refs"], budget)
         if variant == "context":
             return chat_context(root, error[:3000], budget)
         if variant not in ("focused", "symptom"):

@@ -2,7 +2,19 @@ import * as vscode from "vscode";
 import * as path from "node:path";
 import {readFile, realpath} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {DiagnosticWorker, Excerpt} from "./medicClient";
+import {ChangedRange, DiagnosticWorker, Excerpt} from "./medicClient";
+
+export type Follow = {root:string; refs:ChangedRange[]};
+
+export function changedRange(path:string,sha:string,before:string,after:string):ChangedRange{
+    const split=(s:string)=>s.split(/(?<=\n)/);
+    const a=split(before),b=split(after);
+    let first=0,suffix=0;
+    while(first<a.length && first<b.length && a[first]===b[first]){first++;}
+    while(suffix<Math.min(a.length,b.length)-first && a.at(-1-suffix)===b.at(-1-suffix)){suffix++;}
+    const start=Math.max(1,Math.min(first+1,b.length));
+    return {path,sha,start,end:Math.max(start,b.length-suffix)};
+}
 
 export type Source = Excerpt & {id:string; root:string};
 export type Citation = Omit<Source,"text"|"match"|"imports">;
@@ -74,11 +86,11 @@ export class SourceSearch {
     private serial=0;
     constructor(ctx:vscode.ExtensionContext){this.worker=new DiagnosticWorker(ctx);}
     dispose(){this.worker.dispose();}
-    async lookup(query:string,signal:AbortSignal):Promise<Source[]>{
+    async lookup(query:string,signal:AbortSignal,follow?:Follow):Promise<Source[]>{
         if(!vscode.workspace.isTrusted){throw new Error("请先信任工作区");}
         const folders=vscode.workspace.workspaceFolders?.filter(f=>f.uri.scheme==="file")??[];
         if(!folders.length){throw new Error("请打开本地 Python 工作区");}
-        const root=folders.length===1?folders[0]:await vscode.window.showWorkspaceFolderPick({placeHolder:"选择要检索的项目"});
+        const root=follow?folders.find(f=>f.uri.fsPath===follow.root):folders.length===1?folders[0]:await vscode.window.showWorkspaceFolderPick({placeHolder:"选择要检索的项目"});
         if(!root || root.uri.scheme!=="file" || signal.aborted){return [];}
         if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root.uri.fsPath)){
             throw new Error("请保存工作区修改后再检索");
@@ -87,7 +99,7 @@ export class SourceSearch {
         const stop=()=>this.worker.dispose();
         signal.addEventListener("abort",stop,{once:true});
         try{
-            const result=await this.worker.query(root.uri.fsPath,"",query,budget,"context");
+            const result=await this.worker.query(root.uri.fsPath,"",query,budget,follow?"follow":"context",follow?.refs);
             if(result.status==="ERROR"){throw new Error(result.reason||"检索失败");}
             return (result.sources??[]).map(item=>({...item,root:root.uri.fsPath,id:"S"+(++this.serial)}));
         }finally{signal.removeEventListener("abort",stop);}

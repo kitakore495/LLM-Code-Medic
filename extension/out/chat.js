@@ -99,6 +99,8 @@ class Chat {
     citations = new Map();
     searching = false;
     editing = false;
+    follow;
+    removed = false;
     checks = "";
     keywords = "";
     selection = "";
@@ -121,7 +123,7 @@ class Chat {
         void this.view?.webview.postMessage({ type: "state", provider: this.provider,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),
             sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
-            selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, checks: this.checks, editing: this.editing, busy: !!this.active || this.editing });
+            follow: this.follow?.refs.map(r => r.path), removed: this.removed, selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, checks: this.checks, editing: this.editing, busy: !!this.active || this.editing });
     }
     cancel() {
         const old = this.active;
@@ -132,6 +134,8 @@ class Chat {
     }
     reset() {
         this.cancel();
+        this.follow = undefined;
+        this.removed = false;
         this.checks = "";
         this.history = [];
         this.citations.clear();
@@ -185,11 +189,11 @@ class Chat {
         }
         this.render();
     }
-    async retrieve(text) {
+    async retrieve(text, follow) {
         this.sources = [];
         this.draft = text;
         const q = this.keywords.trim() || text.trim();
-        if (!q) {
+        if (!q && !follow) {
             this.note = "请先输入问题，建议包含函数名或英文关键词";
             this.render();
             return;
@@ -200,12 +204,13 @@ class Chat {
         this.note = "正在本地检索…";
         this.render();
         try {
-            const found = await this.search.lookup(q, controller.signal);
+            const found = await this.search.lookup(follow ? "" : q, controller.signal, follow);
             if (controller.signal.aborted) {
                 return;
             }
             this.sources = found;
-            this.note = found.length ? "已附加本轮片段，请检查后发送" : "没有匹配的片段，请补充源码关键词";
+            this.removed = false;
+            this.note = found.length ? (follow ? "已从磁盘读取上次改动附近的代码，请检查片段" : "已附加本轮片段，请检查后发送") : "没有匹配的片段，请补充源码关键词";
         }
         catch (e) {
             if (!controller.signal.aborted) {
@@ -250,17 +255,41 @@ class Chat {
             this.checks = m.text.slice(0, 3000);
             return;
         }
+        if (m.type === "follow" && this.follow) {
+            return this.retrieve(this.draft, this.follow);
+        }
         if (m.type === "design" && this.design) {
-            if (!this.draft.trim() || !this.sources.length || this.selection) {
-                this.note = "请输入需求并检索仓库。生成修改仅使用仓库片段，请移除手动选区。";
+            if (!this.draft.trim() || this.selection) {
+                this.note = "请输入需求。生成修改仅使用仓库片段，请移除手动选区。";
                 this.render();
                 return;
+            }
+            if (!this.sources.length) {
+                if (this.removed) {
+                    this.note = "片段已移除，请主动重新检索或接续。";
+                    this.render();
+                    return;
+                }
+                // A first click retrieves locally. Only a second click can open the provider dialog.
+                return this.retrieve(this.draft);
             }
             this.editing = true;
             this.note = "正在准备修改预览";
             this.render();
             try {
-                this.note = await this.design(this.draft.trim(), this.sources.slice(), this.provider, this.checks);
+                const result = await this.design(this.draft.trim(), this.sources.slice(), this.provider, this.checks);
+                if (typeof result === "string") {
+                    this.note = result;
+                }
+                else {
+                    this.note = result.notice;
+                    this.follow = result.follow;
+                    this.draft = "";
+                    this.checks = "";
+                    this.keywords = "";
+                    this.sources = [];
+                    this.removed = false;
+                }
             }
             catch (error) {
                 this.note = error instanceof Error ? error.message : "修改停止";
@@ -286,12 +315,14 @@ class Chat {
         }
         if (m.type === "drop") {
             this.sources = this.sources.filter(s => s.id !== m.id);
+            this.removed = true;
             this.note = "已移除片段";
             this.render();
             return;
         }
         if (m.type === "discard") {
             this.sources = [];
+            this.removed = true;
             this.note = "已移除本轮仓库片段";
             this.render();
             return;
@@ -329,6 +360,8 @@ class Chat {
                 this.history = [];
                 this.citations.clear();
                 this.sources = [];
+                this.follow = undefined;
+                this.removed = false;
                 this.provider = m.value;
                 this.note = "已切换服务并清空历史和仓库片段";
             }
@@ -402,6 +435,7 @@ class Chat {
                 this.citations.set(reply, refs);
             }
             this.sources = [];
+            this.removed = false;
             this.selection = "";
             this.keywords = "";
             this.draft = "";
@@ -441,7 +475,7 @@ function html(nonce, source, css, js) {
         '<textarea id="draft" aria-label="问题" rows="4" maxlength="3000" placeholder="询问代码或描述问题…"></textarea>' +
         '<details id="contract"><summary>修改验收 · 可选，仅本机</summary><small>每项为 [模块.函数, 参数数组, 预期值]。旧代码需至少一项不通过。</small>' +
         '<textarea id="checks" rows="3" maxlength="3000" aria-label="验收样例" placeholder=\'[[&quot;shop.fees.shipping_fee&quot;,[120,true],15]]\'></textarea></details>' +
-        '<div class="actions"><button id="design">生成修改</button><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>' +
+        '<div class="actions"><button id="follow" hidden>接续上次</button><button id="design">生成修改</button><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>' +
         '<button id="stop" hidden>停止</button><button id="ask">发送 ↵</button></div>' +
         '<small>Enter 只读提问 · 生成修改需单独审查</small></footer>' +
         '<script nonce="' + nonce + '" src="' + js + '"></script></body></html>';

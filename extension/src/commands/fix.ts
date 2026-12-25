@@ -3,7 +3,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {realpath, readFile} from "node:fs/promises";
 import * as path from "node:path";
 import {EvidenceView} from "../evidence";
-import {checkSource,Source,describe} from "../sources";
+import {changedRange,checkSource,Follow,Source,describe} from "../sources";
 import {run, Change, Check, DiagnosticWorker,Result} from "../medicClient";
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -195,7 +195,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         return false;
     }
 
-    async function design(task:string,sources:Source[],provider:string,checks:string):Promise<string>{
+    async function design(task:string,sources:Source[],provider:string,checks:string):Promise<string|{notice:string;follow:Follow}>{
         if(busy){throw new Error("已有诊断或修改正在进行");}
         if(!sources.length || !vscode.workspace.isTrusted){throw new Error("请先在受信工作区检索仓库");}
         const root=sources[0].root;
@@ -245,7 +245,9 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             }
             const notice=verified.status==="VERIFIED"?"原测试与 "+acceptance.length+" 条验收样例通过":"仅原测试通过，未验证新需求";
             const applied=await applyReviewed(folder,items,verified,notice);
-            return applied?notice+"，已应用到编辑器，可撤销":notice+"，未写入";
+            if(!applied){return notice+"，未写入";}
+            const ranges=items.map(({old,change})=>changedRange(change.path,change.after,old,change.text));
+            return {notice:notice+"，已应用到编辑器，可撤销。保存后可接续。",follow:{root,refs:ranges}};
         }catch(e){
             view.mark("操作已停止");
             throw e;

@@ -61,7 +61,7 @@ window.addEventListener("message",({data:s})=>{
     live=undefined;
     thread.replaceChildren();
     if(!s.history.length && !s.busy){
-        entry("Code Medic","输入含函数名的问题，点击「检索仓库」预览相关代码。也可右键解释选区。\n\n仓库片段仅附加到本轮。发送前可检查问题、代码和历史。","welcome");
+        entry("Code Medic","描述需求后点击「为修改检索」，检查片段后生成修改。保存后可接续上次改动。\n\n仓库片段仅附加到本轮。发送前可检查问题、代码和历史。","welcome");
     }
     for(const turn of s.history){
         const body=entry(turn.role==="user"?"你":"Code Medic",turn.content,turn.role);
@@ -70,7 +70,10 @@ window.addEventListener("message",({data:s})=>{
         }
     }
     preview(s.sources);
-    if(s.busy && !s.searching){live=entry("Code Medic",s.partial,"assistant");}
+    el("follow").hidden=!s.follow;
+    el("follow").title="重新读取上次应用的文件，替换当前片段 "+(s.follow??[]).join("、");
+    el("design").textContent=s.sources.length||s.removed?"生成修改":"为修改检索";
+    if(s.busy && !s.searching && !s.editing){live=entry("Code Medic",s.partial,"assistant");}
     el("provider").value=s.provider;
     el("note").textContent=s.note;
     el("clip").hidden=el("remove").hidden=!s.selection;
@@ -80,14 +83,15 @@ window.addEventListener("message",({data:s})=>{
     if(draft.value!==s.draft){draft.value=s.draft;}
     if(el("checks").value!==s.checks){el("checks").value=s.checks;}
     el("clear").disabled=s.editing;
-    for(const id of ["design","checks","keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
+    for(const id of ["follow","design","checks","keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
+    if(s.removed&&!s.sources.length){el("design").disabled=true;}
     for(const button of document.querySelectorAll("section button,article button")){button.disabled=s.busy;}
     el("stop").hidden=!s.busy||s.editing;
     el("ask").hidden=s.busy;
     refresh();
     thread.scrollTop=thread.scrollHeight;
 });
-for(const id of ["design","attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
+for(const id of ["follow","design","attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
 el("provider").onchange=e=>send("provider",{value:e.target.value});
 el("checks").oninput=e=>send("checks",{text:e.target.value});
 el("keywords").oninput=e=>send("keywords",{text:e.target.value});

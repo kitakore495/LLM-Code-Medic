@@ -32,7 +32,13 @@ exports.run=async function(){
     const text=()=>items.map(d=>d.getText());
     const originals=text();
     try{
-        await chat.receive({type:"lookup",text:"shipping_label shipping_fee 增加加急选项"});
+        await chat.receive({type:"draft",text:"shipping_label shipping_fee 增加加急选项"});
+        await chat.receive({type:"design"});
+        assert.ok(chat.sources.length>=2,chat.note);
+        await chat.receive({type:"discard"});
+        await chat.receive({type:"design"});
+        assert.equal(chat.sources.length,0);
+        await chat.receive({type:"lookup",text:chat.draft});
         assert.ok(chat.sources.length>=2,chat.note);
         await chat.receive({type:"design"});
         assert.ok(chat.note.includes("未执行候选"),chat.note);
@@ -48,7 +54,25 @@ exports.run=async function(){
         assert.ok(chat.note.includes("已应用"),chat.note);
         assert.equal(decisions,2);
         assert.ok(text().every(s=>s.includes("express=False")));
+        assert.equal(chat.sources.length,0);
+        assert.equal(chat.follow.refs.length,2);
+        await chat.receive({type:"draft",text:"再把加急价格改成 18"});
+        await chat.receive({type:"follow"});
+        assert.equal(chat.sources.length,0);
+        assert.match(chat.note,/保存/);
+        for(const doc of items){assert.ok(await doc.save());}
+        await chat.receive({type:"follow"});
+        assert.equal(chat.sources.length,2,chat.note);
+        assert.ok(chat.sources.every(s=>s.text.includes("express=False")));
+        assert.equal(chat.draft,"再把加急价格改成 18");
         await vscode.commands.executeCommand("medic-design-test.undo");
+        for(const doc of items){assert.ok(await doc.save());}
+        await chat.receive({type:"follow"});
+        assert.equal(chat.sources.length,0);
+        assert.match(chat.note,/撤销/);
+        await chat.receive({type:"clear"});
+        assert.equal(chat.follow,undefined);
+        console.log("MEDIC_FOLLOW_OK: local preview remove dirty save refresh undo stale clear");
         assert.deepEqual(text(),originals);
         console.log("MEDIC_FEATURE_OK: review decline verify discard apply undo");
     }finally{
