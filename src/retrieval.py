@@ -41,57 +41,62 @@ def graph(files, variant):
             tree = ast.parse(src.lstrip("\ufeff"))
         except SyntaxError:
             continue
-        bindings = defaultdict(set)
-        for node in tree.body:
-            if not isinstance(node, (ast.Import, ast.ImportFrom)):
-                continue
-            for alias in node.names:
-                if isinstance(node, ast.Import):
-                    module = alias.name
-                    local = alias.asname or module.split(".")[0]
-                    if "." in module and not alias.asname:
-                        local = None
-                else:
-                    module = node.module or ""
-                    if node.level:
-                        package = modules(p).split(".")
-                        if not p.endswith("__init__.py"):
-                            package = package[:-1]
-                        if len(package) < node.level:
-                            continue
-                        module = ".".join(
-                            filter(None, package[: len(package) + 1 - node.level] + [module])
-                        )
-                    child = (module + "." + alias.name).strip(".")
-                    if child in paths:
-                        module = child
-                    local = alias.asname or alias.name
-                if len(paths.get(module, [])) != 1:
-                    continue
-                target = paths[module][0]
-                link(p, target, 0.8, f"import L{node.lineno}")
-                if variant == "graph":
-                    link(target, p, 0.6, f"imported by L{node.lineno}")
-                if local and local != "*":
-                    bindings[local].add(target)
-        if variant != "graph":
-            continue
-        shadow = {
-            n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
-        }
-        shadow.update(n.arg for n in ast.walk(tree) if isinstance(n, ast.arg))
-        shadow.update(
-            n.name
-            for n in ast.walk(tree)
-            if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-        )
-        for n in ast.walk(tree):
-            if not isinstance(n, ast.Call):
-                continue
-            f = n.func.value if isinstance(n.func, ast.Attribute) else n.func
-            if isinstance(f, ast.Name) and f.id not in shadow and len(bindings.get(f.id, ())) == 1:
-                link(p, next(iter(bindings[f.id])), 1, f"call {f.id} L{n.lineno}")
+        bind_edges(p, tree, paths, variant, link)
     return edges
+
+
+def bind_edges(p, tree, paths, variant, link):
+    """Resolve a single module against a fixed namespace."""
+    bindings = defaultdict(set)
+    for node in tree.body:
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        for alias in node.names:
+            if isinstance(node, ast.Import):
+                module = alias.name
+                local = alias.asname or module.split(".")[0]
+                if "." in module and not alias.asname:
+                    local = None
+            else:
+                module = node.module or ""
+                if node.level:
+                    package = modules(p).split(".")
+                    if not p.endswith("__init__.py"):
+                        package = package[:-1]
+                    if len(package) < node.level:
+                        continue
+                    module = ".".join(
+                        filter(None, package[: len(package) + 1 - node.level] + [module])
+                    )
+                child = (module + "." + alias.name).strip(".")
+                if child in paths:
+                    module = child
+                local = alias.asname or alias.name
+            if len(paths.get(module, [])) != 1:
+                continue
+            target = paths[module][0]
+            link(p, target, 0.8, f"import L{node.lineno}")
+            if variant == "graph":
+                link(target, p, 0.6, f"imported by L{node.lineno}")
+            if local and local != "*":
+                bindings[local].add(target)
+    if variant != "graph":
+        return
+    shadow = {
+        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    }
+    shadow.update(n.arg for n in ast.walk(tree) if isinstance(n, ast.arg))
+    shadow.update(
+        n.name
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+    )
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call):
+            continue
+        f = n.func.value if isinstance(n.func, ast.Attribute) else n.func
+        if isinstance(f, ast.Name) and f.id not in shadow and len(bindings.get(f.id, ())) == 1:
+            link(p, next(iter(bindings[f.id])), 1, f"call {f.id} L{n.lineno}")
 
 
 def rank(files, error, variant="graph", focus=""):
@@ -138,21 +143,7 @@ def rank(files, error, variant="graph", focus=""):
         for p, s in scores.items()
     }
     edges = graph(docs_to_files(files), variant) if variant != "lexical" else {}
-    front = {p: (base[p], p) for p in sorted(base, key=lambda p: (-base[p], p))[:5] if base[p] > 0}
-    gains = {}
-    for _ in range(2 if variant == "graph" else 1):
-        step = {}
-        for p, (s, why) in front.items():
-            for target, (weight, label) in edges.get(p, {}).items():
-                if target == why.split(" → ")[0]:
-                    continue
-                val = s * weight * 0.7
-                if val > step.get(target, (0,))[0]:
-                    step[target] = (val, f"{why} → {label} → {target}")
-        for p, pair in step.items():
-            if pair[0] > gains.get(p, (0,))[0]:
-                gains[p] = pair
-        front = step
+    gains = propagate(base, edges, 2 if variant == "graph" else 1)
     rows = []
     for p, seed in base.items():
         gain, reason = gains.get(p, (0, ""))
@@ -236,3 +227,22 @@ def context(files, rows, error, budget=12000, strategy="multi"):
         if budget < 100:
             break
     return blocks
+
+
+def propagate(base, edges, hops=2):
+    front = {p: (base[p], p) for p in sorted(base, key=lambda p: (-base[p], p))[:5] if base[p] > 0}
+    gains = {}
+    for _ in range(hops):
+        step = {}
+        for p, (s, why) in front.items():
+            for target, (weight, label) in edges.get(p, {}).items():
+                if target == why.split(" → ")[0]:
+                    continue
+                val = s * weight * 0.7
+                if val > step.get(target, (0,))[0]:
+                    step[target] = (val, f"{why} → {label} → {target}")
+        for p, pair in step.items():
+            if pair[0] > gains.get(p, (0,))[0]:
+                gains[p] = pair
+        front = step
+    return gains

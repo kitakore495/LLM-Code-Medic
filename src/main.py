@@ -17,7 +17,12 @@ def main():
     parser.add_argument("--error", default="")
     parser.add_argument("--stdin", action="store_true")
     parser.add_argument("--focus", default="")
-    parser.add_argument("--variant", choices=["lexical", "imports", "graph"], default="graph")
+    parser.add_argument(
+        "--variant", choices=["lexical", "imports", "graph", "focused"], default="focused"
+    )
+    parser.add_argument(
+        "--budget", type=int, default=12000, help="Maximum number of source characters"
+    )
     parser.add_argument("--trusted", action="store_true")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--provider", choices=["deepseek", "gemini"])
@@ -29,7 +34,7 @@ def main():
     try:
         error = sys.stdin.buffer.read(12000).decode() if args.stdin else args.error
         if args.action == "diagnose":
-            data = diagnose(args.root, error, args.variant, args.focus)
+            data = diagnose(args.root, error, args.variant, args.focus, args.budget)
         else:
             if args.provider:
                 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -41,6 +46,7 @@ def main():
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
                 attempts=args.attempts,
                 variant=args.variant,
+                budget=args.budget,
                 focus=args.focus,
             )
         if args.report:

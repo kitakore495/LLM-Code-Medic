@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python fault localization and test-verified patch review",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -19,22 +19,26 @@
     "activationEvents": [
         "onCommand:llm-code-medic.fix",
         "onCommand:llm-code-medic.diagnose",
-        "onCommand:llm-code-medic.undo"
+        "onCommand:llm-code-medic.undo",
+        "onView:medic.evidence"
     ],
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
             {
                 "command": "llm-code-medic.fix",
-                "title": "Code Medic: 验证并预览修复"
+                "title": "Code Medic: 验证并预览修复",
+                "icon": "$(wrench)"
             },
             {
                 "command": "llm-code-medic.diagnose",
-                "title": "Code Medic: 只读诊断"
+                "title": "Code Medic: 只读诊断",
+                "icon": "$(search)"
             },
             {
                 "command": "llm-code-medic.undo",
-                "title": "Code Medic: 撤销最近补丁"
+                "title": "Code Medic: 撤销最近补丁",
+                "icon": "$(discard)"
             }
         ],
         "menus": {
@@ -55,7 +59,51 @@
                     "command": "llm-code-medic.fix",
                     "group": "1_modification"
                 }
+            ],
+            "view/title": [
+                {
+                    "command": "llm-code-medic.diagnose",
+                    "when": "view == medic.evidence",
+                    "group": "navigation@0"
+                },
+                {
+                    "command": "llm-code-medic.fix",
+                    "when": "view == medic.evidence",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "llm-code-medic.undo",
+                    "when": "view == medic.evidence",
+                    "group": "navigation@2"
+                }
             ]
+        },
+        "views": {
+            "explorer": [
+                {
+                    "id": "medic.evidence",
+                    "name": "Code Medic",
+                    "visibility": "visible"
+                }
+            ]
+        },
+        "viewsWelcome": [
+            {
+                "view": "medic.evidence",
+                "contents": "选择报错文本，或输入 Python 符号名。\\n[只读诊断](command:llm-code-medic.diagnose)\\n[验证并预览修复](command:llm-code-medic.fix)"
+            }
+        ],
+        "configuration": {
+            "title": "Code Medic",
+            "properties": {
+                "codeMedic.contextChars": {
+                    "type": "integer",
+                    "minimum": 256,
+                    "maximum": 48000,
+                    "default": 12000,
+                    "description": "每次请求允许的源码字符数，不含报错、提示词和输出。"
+                }
+            }
         }
     },
     "scripts": {

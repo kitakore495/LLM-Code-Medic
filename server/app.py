@@ -19,7 +19,8 @@ class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
     error_message: str = Field(max_length=6000)
     focus: str = ""
-    variant: Literal["lexical", "imports", "graph"] = "graph"
+    variant: Literal["lexical", "imports", "graph", "focused"] = "focused"
+    budget: int = Field(default=12000, ge=1, le=48000)
 
 
 class Request(Query):
@@ -54,7 +55,14 @@ def run(fn, *args, **kwargs):
 
 @app.post("/diagnose")
 def locate(query: Query, x_medic_token: str = Header("")):
-    return run(diagnose, workspace(x_medic_token), query.error_message, query.variant, query.focus)
+    return run(
+        diagnose,
+        workspace(x_medic_token),
+        query.error_message,
+        query.variant,
+        query.focus,
+        query.budget,
+    )
 
 
 @app.post("/repair")
@@ -66,5 +74,6 @@ def fix(query: Request, x_medic_token: str = Header("")):
         trusted=True,
         provider=query.provider,
         variant=query.variant,
+        budget=query.budget,
         focus=query.focus,
     )

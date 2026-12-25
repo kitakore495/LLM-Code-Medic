@@ -1,0 +1,128 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.EvidenceView = void 0;
+const vscode = __importStar(require("vscode"));
+const path = __importStar(require("node:path"));
+function branch(title, icon, detail = "", children = []) {
+    const item = new vscode.TreeItem(title, children.length ?
+        vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
+    item.iconPath = new vscode.ThemeIcon(icon);
+    item.description = detail;
+    return { item, children };
+}
+const labels = {
+    LOCATED: "已完成定位", VERIFIED: "验证通过，待审查", REJECTED: "候选未通过",
+    UNVERIFIED: "缺少验证证据", NEEDS_INPUT: "需要补充信息", ERROR: "执行失败"
+};
+class EvidenceView {
+    changes = new vscode.EventEmitter();
+    onDidChangeTreeData = this.changes.event;
+    nodes = [];
+    getTreeItem(node) { return node.item; }
+    getChildren(node) { return node?.children ?? this.nodes; }
+    dispose() { this.changes.dispose(); }
+    state(title) {
+        this.nodes = [branch(title, "loading~spin")];
+        this.changes.fire(undefined);
+    }
+    show(root, result) {
+        const rows = [];
+        const info = result.index;
+        const status = branch(labels[result.status] ?? result.status, result.status === "VERIFIED" ? "pass" : result.status === "LOCATED" ? "search" : "warning", path.basename(root));
+        status.item.tooltip = root;
+        rows.push(status);
+        if (result.reason) {
+            rows.push(branch(result.reason, "info"));
+        }
+        if (info?.files !== undefined) {
+            const perf = branch("代码索引", "database", info.files + " 个文件 · 重建 " + info.reparsed);
+            perf.item.tooltip = "更新 " + info.index_ms + " ms · 查询 " + info.search_ms + " ms · 语法降级 " + info.syntax_fallbacks;
+            rows.push(perf);
+            if (info.excluded) {
+                rows.push(branch("已排除可能含密钥的文件", "shield", String(info.excluded)));
+            }
+        }
+        if (result.code_chars !== undefined) {
+            rows.push(branch("代码字符", "symbol-string", result.code_chars + " / " + result.budget));
+        }
+        const files = [];
+        for (const hit of result.ranking ?? []) {
+            const blocks = (result.evidence ?? []).filter(b => b.path === hit.path);
+            const line = hit.line ?? blocks[0]?.start ?? 1;
+            const node = branch(path.basename(hit.path), "file-code", "L" + line + " · " + hit.score.toFixed(3));
+            const details = [hit.path, hit.match, hit.reason,
+                blocks.length ? "片段 " + blocks.map(b => b.start + "–" + b.end).join(", ") : "未纳入上下文"];
+            node.item.tooltip = details.filter(Boolean).join("\n");
+            node.item.command = { command: "vscode.open", title: "查看源码", arguments: [
+                    vscode.Uri.file(path.join(root, hit.path)),
+                    { selection: new vscode.Range(line - 1, 0, line - 1, 0), preview: true }
+                ] };
+            files.push(node);
+        }
+        if (files.length) {
+            rows.push(branch("定位依据", "references", String(files.length), files));
+        }
+        for (const a of result.attempts ?? []) {
+            const tests = [];
+            const before = result.baseline?.cases ?? {};
+            const after = a.check?.cases ?? {};
+            if (a.check) {
+                for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+                    if (before[k] === after[k]) {
+                        continue;
+                    }
+                    tests.push(branch(k.split("::").pop() ?? k, after[k] === "passed" ? "pass" : "error", (before[k] ?? "缺失") + " → " + (after[k] ?? "缺失")));
+                }
+            }
+            rows.push(branch(a.served || a.model || "离线回放", "beaker", a.usage?.total_tokens ? a.usage.total_tokens + " tokens" : "", tests));
+        }
+        for (const c of result.changes ?? []) {
+            for (const warning of c.warnings) {
+                rows.push(branch(warning, "warning", c.path));
+            }
+        }
+        this.nodes = rows;
+        this.changes.fire(undefined);
+    }
+    mark(text) {
+        if (this.nodes.length) {
+            this.nodes[0].item.label = text;
+            this.changes.fire(undefined);
+        }
+    }
+}
+exports.EvidenceView = EvidenceView;
+//# sourceMappingURL=evidence.js.map

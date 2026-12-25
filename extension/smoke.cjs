@@ -11,7 +11,7 @@ exports.run = async function() {
     const originals = items.map(uri=>fs.readFileSync(uri.fsPath,"utf8"));
     const ctx={extensionPath:__dirname,subscriptions:[]};
     let confirm="放弃", errors=[];
-    register(ctx,{
+    const view=register(ctx,{
         showInputBox:async()=>"threshold",
         showQuickPick:async()=>"replay",
         showWarningMessage:async()=>"继续",
@@ -21,6 +21,14 @@ exports.run = async function() {
     const command = action=>vscode.commands.executeCommand("medic-test."+action,items[0]);
     const read = async()=>Promise.all(items.map(async uri=>(await vscode.workspace.openTextDocument(uri)).getText()));
     await command("diagnose");
+    assert.deepEqual(errors,[]);
+    const group=view.getChildren().find(n=>n.item.label==="定位依据");
+    assert.ok(group && group.children.length);
+    const jump=group.children[0].item.command;
+    assert.equal(jump.command,"vscode.open");
+    assert.ok(jump.arguments[1].selection.start.line>=0);
+    await command("diagnose");
+    assert.ok(view.getChildren().some(n=>n.item.description?.includes("重建 0")));
     await command("fix");
     assert.deepEqual(errors,[]);
     assert.deepEqual(await read(), originals);

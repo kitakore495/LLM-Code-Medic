@@ -2,7 +2,8 @@ import * as vscode from "vscode";
 import {createHash,randomUUID} from "node:crypto";
 import {realpath, readFile} from "node:fs/promises";
 import * as path from "node:path";
-import {run, Change, Check} from "../medicClient";
+import {EvidenceView} from "../evidence";
+import {run, Change, Check, DiagnosticWorker} from "../medicClient";
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const full = (doc: vscode.TextDocument) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
@@ -17,6 +18,15 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
     const previews = new Map<string,string>();
     let undo:Item[] = [];
     let busy = false;
+    const worker = new DiagnosticWorker(ctx);
+    const view = new EvidenceView();
+    ctx.subscriptions.push(worker,view);
+    if(id==="llm-code-medic"){
+        ctx.subscriptions.push(vscode.window.registerTreeDataProvider("medic.evidence",view));
+    }
+    ctx.subscriptions.push(vscode.workspace.onDidCloseTextDocument(doc=>{
+        if(doc.uri.scheme===id){previews.delete(doc.uri.toString());}
+    }));
     ctx.subscriptions.push(output, vscode.workspace.registerTextDocumentContentProvider(id, {
         provideTextDocumentContent(uri) {return previews.get(uri.toString());}
     }));
@@ -37,6 +47,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 throw new Error("编辑内容与预期不符，请使用编辑器撤销并检查差异");
             }
         }
+        view.mark(reverse ? "已撤销补丁" : "已应用至编辑器");
         dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器，尚未自动保存");
     }
     async function execute(action:string,uri?:vscode.Uri) {
@@ -52,11 +63,16 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         const focus=target && target.fsPath.endsWith(".py") && vscode.workspace.getWorkspaceFolder(target)===folder ?
             path.relative(root,target.fsPath).split(path.sep).join("/") : "";
         const repair=action==="fix";
-        const args=[repair ? "repair":"diagnose",root,"--focus",focus];
+        const budget=vscode.workspace.getConfiguration("codeMedic",folder.uri).get<number>("contextChars",12000);
+        const args=["repair",root,"--focus",focus,"--budget",String(budget)];
         if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)===folder)) {
             throw new Error("存在未保存的内容，请先保存再运行");
         }
-        const error=await dialogs.showInputBox({prompt:"输入报错或符号名。修复模式会运行 pytest",value:focus});
+        const editor=vscode.window.activeTextEditor;
+        const selection = editor && editor.document.uri.toString()===target?.toString() &&
+            !editor.selection.isEmpty ? editor.document.getText(editor.selection).slice(0,6000) : "";
+        const error= !repair && selection ? selection : await dialogs.showInputBox({
+            prompt:"输入报错或符号名。修复模式会运行 pytest",value:focus});
         if(error===undefined) {return;}
         if(repair) {
             const provider=await dialogs.showQuickPick(["replay","deepseek","gemini"],{title:"选择补丁来源，replay 仅用于 checkout 示例"});
@@ -68,13 +84,18 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             if(provider==="replay") {args.push("--replay",path.join(path.dirname(ctx.extensionPath),"examples/checkout/replay.json"));}
             else {args.push("--provider",provider);}
         }
+        view.state(repair?"正在验证补丁":"正在建立索引");
         const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在分析项目"},
-            ()=>run(ctx,args,error));
+            ()=>repair?run(ctx,args,error):worker.query(root,focus,error,budget));
+        view.show(root,result);
+        if(id==="llm-code-medic") {
+            await vscode.commands.executeCommand("medic.evidence.focus").then(undefined,()=>undefined);
+        }
         output.clear();
         output.appendLine(result.status+" "+(result.reason??""));
         for(const row of result.ranking??[]) {
             const block=result.evidence?.find(b=>b.path===row.path);
-            output.appendLine(row.score+"  "+path.join(root,row.path)+":"+(block?.start??1)+"  "+(row.definition?"定义命中 ":"")+row.reason);
+            output.appendLine(row.score+"  "+path.join(root,row.path)+":"+(row.line??block?.start??1)+"  "+(row.definition?"定义命中 ":"")+row.reason);
         }
         if(result.baseline) {output.appendLine("基线  "+summary(result.baseline));}
         if(result.code_chars !== undefined) {
@@ -96,7 +117,10 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 }
             }
         }
-        output.show(true);
+        if(result.index?.files!==undefined){
+            output.appendLine("索引 "+result.index.files+" · 重建 "+result.index.reparsed);
+        }
+        if(result.reason || id!=="llm-code-medic"){output.show(true);}
         if(result.status!=="VERIFIED" || !result.changes?.length) {return;}
         const items:Item[]=[];
         for(const change of result.changes) {
@@ -118,15 +142,16 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 if(hash(await readFile(item.doc.uri.fsPath,"utf8"))!==item.change.before) {throw new Error("磁盘内容已改变，停止应用");}
             }
             await apply(items);
-        }
+        }else{view.mark("已放弃，未写入");}
     }
     for(const action of ["fix","diagnose","undo"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;
             try {await execute(action,uri);}
-            catch(e) {dialogs.showErrorMessage(String(e));}
+            catch(e) {view.mark("操作已停止");dialogs.showErrorMessage(String(e));}
             finally {busy=false;}
         }));
     }
+    return view;
 }

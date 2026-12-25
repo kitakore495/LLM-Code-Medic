@@ -4,27 +4,38 @@ from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
+from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, generate
 from .retrieval import context, rank
 from .verify import run_tests, verdict
 from .workspace import SECRET, apply_edits, digest, snapshot
 
+_index = RepositoryIndex()
 
-def locate(files, error, variant, focus):
-    rows = rank(files, error, variant, focus)
-    blocks = context(files, rows, error)
+
+def locate(files, error, variant, focus, budget=DEFAULT_BUDGET):
+    if not 1 <= budget <= MAX_BUDGET:
+        raise ValueError("字符预算超出范围")
+    stats = {}
+    if variant == "focused":
+        rows, blocks, stats = _index.retrieve(files, error, focus, budget)
+    else:
+        rows = rank(files, error, variant, focus)
+        blocks = context(files, rows, error, budget)
     evidence = [{k: v for k, v in b.items() if k != "text"} for b in blocks]
     return {
-        "ranking": rows[:5],
+        "ranking": [r for r in rows if r["score"] > 0][:8],
+        "budget": budget,
+        "index": stats,
         "evidence": evidence,
         "code_chars": sum(len(b["text"]) for b in blocks),
     }, blocks
 
 
-def diagnose(root: Path, error: str, variant="graph", focus=""):
+def diagnose(root: Path, error: str, variant="focused", focus="", budget=DEFAULT_BUDGET):
     if not error.strip() and not focus:
         raise ValueError("请提供错误信息或焦点文件")
-    info, _ = locate(snapshot(root), error, variant, focus)
+    info, _ = locate(snapshot(root), error, variant, focus, budget)
     return {"status": "LOCATED", "variant": variant, **info}
 
 
@@ -115,7 +126,8 @@ def repair(
     trusted=False,
     provider=None,
     replay=None,
-    variant="graph",
+    variant="focused",
+    budget=DEFAULT_BUDGET,
     focus="",
     attempts=1,
 ):
@@ -140,7 +152,7 @@ def repair(
         result["reason"] = before.get("error", "没有复现失败断言")
         return result
     failure = error[:1500] + "\n" + before["trace"]
-    info, blocks = locate(files, failure, variant, focus)
+    info, blocks = locate(files, failure, variant, focus, budget)
     result.update(info)
     if not any(b["editable"] for b in blocks):
         return {**result, "status": "NEEDS_INPUT", "reason": "没有找到可编辑证据"}

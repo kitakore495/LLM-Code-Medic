@@ -5,6 +5,7 @@ import json
 from importlib.metadata import distribution
 from time import perf_counter
 
+from src.index import RepositoryIndex
 from src.retrieval import context, rank
 from src.workspace import digest
 
@@ -122,14 +123,18 @@ def evaluate(name, budgets, variants):
     files, cases = source(name)
     revision = digest(json.dumps(files, sort_keys=True))
     for variant in variants:
+        index = RepositoryIndex()
         for task, query, gold in cases:
-            start = perf_counter()
-            rows = rank(files, query, variant)
-            paths = [r["path"] for r in rows]
-            elapsed = perf_counter() - start
             for budget in budgets:
                 t = perf_counter()
-                blocks = context(files, rows, query, budget)
+                if variant == "focused":
+                    rows, blocks, stats = index.retrieve(files, query, budget=budget)
+                else:
+                    rows = rank(files, query, variant)
+                    blocks = context(files, rows, query, budget)
+                    stats = {"reparsed": len(files)}
+                elapsed = perf_counter() - t
+                paths = [r["path"] for r in rows]
                 n = sum(len(b["text"]) for b in blocks)
                 if n > budget:
                     raise AssertionError("Over budget")
@@ -146,17 +151,18 @@ def evaluate(name, budgets, variants):
                     "variant": variant,
                     "budget": budget,
                     "chars": n,
-                    "file_top3": all(paths.index(p) < 3 for p, _ in gold),
+                    "file_top3": all(p in paths[:3] for p, _ in gold),
                     "hits": sum(found),
                     "targets": len(gold),
                     "complete": all(found),
-                    "elapsed_ms": round(1000 * (elapsed + perf_counter() - t), 2),
+                    "elapsed_ms": round(1000 * elapsed, 2),
+                    "reparsed": stats["reparsed"],
                 }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", default=["graph"])
+    parser.add_argument("--variants", nargs="+", default=["graph", "focused"])
     parser.add_argument("--budgets", type=int, nargs="+", default=[2000, 6000, 12000])
     args = parser.parse_args()
     for name in SUITES:

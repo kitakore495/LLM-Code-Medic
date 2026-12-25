@@ -15,7 +15,11 @@ let diffs=0;
 const disposable={dispose(){}};
 const mock={
     Uri:{file,from:({path})=>file(path)},
-    Range:class {},
+    Range:class {constructor(line){this.start={line};}},
+    EventEmitter:class {fire(){} dispose(){}},
+    TreeItem:class {constructor(label){this.label=label;}},
+    TreeItemCollapsibleState:{None:0,Expanded:2},
+    ThemeIcon:class {},
     ProgressLocation:{Notification:1},
     WorkspaceEdit:class {edits=[];replace(uri,range,text){this.edits.push([uri,text]);}},
     window:{
@@ -33,6 +37,8 @@ const mock={
         }
     },
     workspace:{
+        getConfiguration:()=>({get:(_,value)=>value}),
+        onDidCloseTextDocument:()=>disposable,
         isTrusted:true,workspaceFolders:[folder],textDocuments:[],
         getWorkspaceFolder:()=>folder,
         registerTextDocumentContentProvider(k,v){providers.set(k,v);return disposable;},
@@ -59,6 +65,7 @@ Module._load=load;
 smoke.run().then(()=>{
     assert.equal(diffs,4);
     assert.equal(lines.filter(l=>l.includes("failure → passed")).length,4);
-    assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","VERIFIED ","VERIFIED "]);
+    assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);
+    assert.ok(lines.some(l=>l.includes("重建 0")));
     console.log("HEADLESS_OK",diffs,"diffs");
 }).catch(err=>{console.error(err);process.exitCode=1;});
