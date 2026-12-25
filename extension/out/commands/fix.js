@@ -339,6 +339,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         output.clear();
         output.appendLine(result.status + " " + (result.reason ?? ""));
+        if (result.meter) {
+            output.appendLine((0, evidence_1.usageLabel)(result.meter));
+        }
         for (const row of result.ranking ?? []) {
             const block = result.evidence?.find(b => b.path === row.path);
             output.appendLine(row.score + "  " + path.join(root, row.path) + ":" + (row.line ?? block?.start ?? 1) + "  " + (row.definition ? "定义命中 " : "") + row.reason);
@@ -408,6 +411,10 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
     }
     async function applyReviewed(folder, items, result, notice, examples = []) {
         const root = folder.uri.fsPath;
+        const alerts = items.flatMap(item => item.change.warnings.map(w => item.change.path + " · " + w));
+        if (alerts.length) {
+            notice += "。审查提示 " + alerts.length + " 条，" + alerts[0];
+        }
         let confirm = await dialogs.showInformationMessage(notice + "，确认后写入 " + items.length + " 个文件", "应用全部", "检查测试盲区", "放弃");
         if (confirm === "检查测试盲区") {
             const summary = await challenge(root, { snapshot: result.baseline?.snapshot,

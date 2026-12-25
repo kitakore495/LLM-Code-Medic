@@ -5,11 +5,15 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.7.0");
+    assert.equal(extension?.packageJSON.version,"7.8.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
+    const {usageLabel}=require(path.join(location,"evidence"));
+    assert.match(usageLabel({known:3200,limit:3000,missing:0,over:true}),/超出软预算 200/);
+    assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
+    console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.7","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.8","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();

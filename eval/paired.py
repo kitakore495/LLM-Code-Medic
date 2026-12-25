@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from eval.cases import tasks
 from src.engine import checked_candidate, locate
 from src.index import RepositoryIndex
-from src.models import DEFAULTS, SYSTEM, generate
+from src.models import DEFAULTS, SYSTEM, InvalidAnswer, generate
 from src.retrieval import rank
 from src.verify import run_tests, verdict
 from src.workspace import SECRET, apply_edits, digest
@@ -98,6 +98,8 @@ def capture(task, provider, payload, variant="focused"):
         if SECRET.search(json.dumps(answer)):
             raise ValueError("blocked sensitive response")
         record.update(answer=answer, meta=meta)
+    except InvalidAnswer as exc:
+        record.update(error=str(exc), meta=exc.meta)
     except ValueError as exc:
         record.update(error=str(exc))
     return record
@@ -132,6 +134,10 @@ def score(task, record):
     _, blocks = locate(task.files, payload["failure"], variant, "")
     if blocks != payload["files"]:
         raise ValueError("Context changed")
+    return evaluate_patch(task, before, blocks, answer, out)
+
+
+def evaluate_patch(task, before, blocks, answer, out):
     try:
         candidate, changes = checked_candidate(task.files, blocks, answer)
     except ValueError as exc:

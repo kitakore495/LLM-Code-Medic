@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import {createHash,randomUUID} from "node:crypto";
 import {realpath, readFile} from "node:fs/promises";
 import * as path from "node:path";
-import {EvidenceView} from "../evidence";
+import {EvidenceView, usageLabel} from "../evidence";
 import {changedRange,checkSource,Follow,Source,describe} from "../sources";
 import {providers,runtime} from "../setup";
 import {run, Change, Check, DiagnosticWorker,Result} from "../medicClient";
@@ -250,6 +250,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         }
         output.clear();
         output.appendLine(result.status+" "+(result.reason??""));
+        if(result.meter){output.appendLine(usageLabel(result.meter));}
         for(const row of result.ranking??[]) {
             const block=result.evidence?.find(b=>b.path===row.path);
             output.appendLine(row.score+"  "+path.join(root,row.path)+":"+(row.line??block?.start??1)+"  "+(row.definition?"定义命中 ":"")+row.reason);
@@ -309,6 +310,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
 
     async function applyReviewed(folder:vscode.WorkspaceFolder,items:Item[],result:Result,notice:string,examples:unknown[]=[]){
         const root=folder.uri.fsPath;
+        const alerts=items.flatMap(item=>item.change.warnings.map(w=>item.change.path+" · "+w));
+        if(alerts.length){notice+="。审查提示 "+alerts.length+" 条，"+alerts[0];}
         let confirm=await dialogs.showInformationMessage(notice+"，确认后写入 "+items.length+" 个文件","应用全部","检查测试盲区","放弃");
         if(confirm==="检查测试盲区"){
             const summary=await challenge(root,{snapshot:result.baseline?.snapshot,

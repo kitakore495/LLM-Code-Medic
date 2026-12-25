@@ -127,5 +127,10 @@ smoke.run().then(async()=>{
     console.log("MEDIC_PACKING_COMMAND_OK");
     for(const d of budgetCtx.subscriptions)d.dispose();
     console.log("MEDIC_BUDGET_COMMAND_OK");
+    const {usageLabel}=require("./out/evidence");
+    assert.match(usageLabel({known:90,missing:0,limit:100,over:false}),/剩余 10/);
+    assert.match(usageLabel({known:120,missing:0,limit:100,over:true}),/超出软预算 20/);
+    assert.doesNotMatch(usageLabel({known:90,missing:1,limit:100,over:null}),/剩余/);
+    console.log("MEDIC_METER_OK");
     console.log("HEADLESS_OK",diffs,"diffs");
 }).catch(err=>{console.error(err);process.exitCode=1;});

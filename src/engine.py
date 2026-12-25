@@ -1,12 +1,13 @@
 import ast
 import re
+from collections import Counter
 from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
-from .budget import actual_total, estimate
+from .budget import actual_total, estimate, meter
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
-from .models import DEFAULTS, generate
+from .models import DEFAULTS, InvalidAnswer, generate
 from .packing import pack
 from .retrieval import context, rank
 from .verify import consistent, retry_feedback, run_tests, transitions, verdict
@@ -102,6 +103,40 @@ def lost_comparison_cases(old, new):
     return sorted(alerts)
 
 
+def unreachable_after_return(old, new):
+    """Only direct siblings in one suite. A conditional return does not end its parent."""
+
+    def sites(code):
+        root = ast.parse(code.lstrip("\ufeff"))
+        stack = [(root, ())]
+        while stack:
+            node, scope = stack.pop()
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                scope = (*scope, node.name)
+            stack.extend((child, scope) for child in ast.iter_child_nodes(node))
+            for field in ("body", "orelse", "finalbody"):
+                suite = getattr(node, field, None)
+                if not isinstance(suite, list):
+                    continue
+                for i, stmt in enumerate(suite[:-1]):
+                    if isinstance(stmt, ast.Return):
+                        following = suite[i + 1]
+                        yield (scope, ast.dump(following)), stmt.lineno, following.lineno
+                        break
+
+    alerts = []
+    try:
+        existing = Counter(key for key, _, _ in sites(old))
+        for key, line, dead in sites(new):
+            if existing[key]:
+                existing[key] -= 1
+            else:
+                alerts.append(f"第 {line} 行 return 后的第 {dead} 行不可达，请核对是否绕过原逻辑")
+    except (SyntaxError, RecursionError):
+        return []
+    return sorted(alerts)
+
+
 def changes(files, candidate):
     out = []
     for p, old in files.items():
@@ -109,7 +144,7 @@ def changes(files, candidate):
         if old == new:
             continue
         lines = list(unified_diff(old.splitlines(True), new.splitlines(True), "a/" + p, "b/" + p))
-        warnings = lost_comparison_cases(old, new)
+        warnings = lost_comparison_cases(old, new) + unreachable_after_return(old, new)
         # A comparison edit can leave both return values unchanged. Compare
         # conditional return prefixes within each diff hunk before warning.
         hunks = re.split(r"(?m)^@@ .*?@@.*$", "".join(lines[2:]))
@@ -327,11 +362,17 @@ def repair(
                 if decision != "send":
                     return stop("CANCELLED", "已取消本轮请求，未发送")
                 break
+            attempt["generation_started"] = True
             try:
                 answer, usage = generate(provider, payload)
+                attempt.update(usage)
+            except InvalidAnswer as exc:
+                attempt.update(exc.meta)
+                return stop("ERROR", str(exc))
             except ValueError as exc:
                 return stop("ERROR", str(exc))
-            attempt.update(usage)
+            finally:
+                result["meter"] = meter(result["attempts"], token_budget)
         else:
             answer = answers[number - 1]
         if not isinstance(answer, dict) or not answer.get("edits"):

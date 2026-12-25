@@ -18,6 +18,14 @@ Use only editable files and the smallest justified changes. Preserve all unrelat
 If evidence is insufficient, return {"edits":[],"reason":"why"} instead of guessing."""
 
 
+class InvalidAnswer(ValueError):
+    """A billed response can still be unusable as a patch."""
+
+    def __init__(self, provider, meta):
+        super().__init__(f"{provider} 返回的 JSON 格式不符合要求")
+        self.meta = meta
+
+
 OUTPUT_LIMIT = 2500
 
 
@@ -76,10 +84,9 @@ def request_json(provider, payload, system, *, max_tokens=OUTPUT_LIMIT, timeout=
         )
         res.raise_for_status()
         data = res.json()
-        answer = json.loads(data["choices"][0]["message"]["content"])
-        if not isinstance(answer, dict):
+        if not isinstance(data, dict):
             raise TypeError
-        return answer, {
+        meta = {
             "provider": provider,
             "model": model,
             "served": data.get("model"),
@@ -87,6 +94,15 @@ def request_json(provider, payload, system, *, max_tokens=OUTPUT_LIMIT, timeout=
             "usage": data.get("usage"),
             "elapsed_ms": round(1000 * (monotonic() - start)),
         }
+        try:
+            answer = json.loads(data["choices"][0]["message"]["content"])
+            if not isinstance(answer, dict):
+                raise TypeError
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise InvalidAnswer(provider, meta) from None
+        return answer, meta
+    except InvalidAnswer:
+        raise
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
         reason = {

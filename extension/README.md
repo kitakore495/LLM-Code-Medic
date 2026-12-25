@@ -2,7 +2,7 @@
 
 ## 安装与自检
 
-安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v7.7 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
+安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v7.8 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
 
 ~~~powershell
 python -m venv .venv
@@ -10,7 +10,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m src.doctor --bind
 ~~~
 
-在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-7.7.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
+在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-7.8.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
 
 绑定命令将版本和引擎绝对路径写入当前用户主目录的 .llm-code-medic/engine.json，不保存密钥。只绑定你信任的引擎，安装版会执行该目录下的 Python。移动引擎后请重新绑定并重载窗口。删除该文件可以解除绑定。不要把要分析的目标项目当作引擎。
 
@@ -66,7 +66,7 @@ def test_express():
 
 ## 开发模式与示例
 
-直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v7.7)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
+直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v7.8)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
 
 1. 在 VS Code 打开仓库根目录下的 extension 文件夹，按 F5。启动配置会在开发宿主打开 examples/checkout。
 2. 在示例打开 shop/quote.py，命令面板运行 Code Medic: 只读诊断，输入 delivery_fee。展开资源管理器里的 Code Medic，点击「定位依据」下的文件跳转到对应行。悬停可查看相对路径、匹配原因和入选片段。再次诊断同一项目时，可在「代码索引」检查重建数。
@@ -187,3 +187,9 @@ def check(text):
 ~~~text
 python -m src.main repair examples/checkout --trusted --provider gemini --error threshold --focus shop/rates.py --token-budget 3300 --fit-context --preview
 ~~~
+
+## 修复用量与审查提示
+
+- 查看证据侧栏和 Code Medic 输出面板。在线修复会汇总已进入模型生成阶段的各轮用量，本地组合和未发送的预览不计入。若服务返回用量但补丁 JSON 无法解析，仍记录这次用量。缺失用量的轮次单列，余额未知时不会按零消耗推算。
+- 审查补丁时，若新增的 return 使同一语句块中的下一条语句无法执行，会标出行号。检查是否绕过了本应修复的函数，尤其是其他模块还会直接调用它时。该规则只检查相邻语句，不分析所有控制流路径。提示不会自动拒绝或应用补丁。
+- 应用前的确认框会显示提示条数及第一条内容，完整列表见输出面板。没有提示也需要检查 Diff 和业务要求。

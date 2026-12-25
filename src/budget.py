@@ -47,3 +47,14 @@ def actual_total(attempt):
     usage = attempt.get("usage")
     total = usage.get("total_tokens") if isinstance(usage, dict) else None
     return total if type(total) is int and total > 0 else None
+
+
+def meter(attempts, limit):
+    """Only generation attempts count. Local composition and unsent quotes do not."""
+    totals = [actual_total(a) for a in attempts if a.get("generation_started")]
+    known = sum(t for t in totals if t is not None)
+    missing = totals.count(None)
+    over = None
+    if limit and (not missing or known > limit):
+        over = known > limit
+    return {"known": known, "missing": missing, "limit": limit or None, "over": over}

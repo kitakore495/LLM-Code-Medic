@@ -14,8 +14,15 @@ function branch(title:string, icon:string, detail="", children:Branch[]=[]):Bran
 
 const labels:Record<string,string> = {
     REGRESSION_PASSED:"仅回归通过，需求未验收", PROPOSED:"等待审查", LOCATED:"已完成定位", VERIFIED:"验证通过，待审查", REJECTED:"候选未通过",
-    UNVERIFIED:"缺少验证证据", NEEDS_INPUT:"需要补充信息", ERROR:"执行失败"
+    BUDGET:"预算不足，已停止", CANCELLED:"已取消", UNVERIFIED:"缺少验证证据", NEEDS_INPUT:"需要补充信息", ERROR:"执行失败"
 };
+
+export function usageLabel(m:NonNullable<Result["meter"]>):string {
+    const used=m.missing?"已知 "+m.known+" Token · "+m.missing+" 轮用量未知":"实际共 "+m.known+" Token";
+    if(m.limit===null){return used;}
+    if(m.over){return used+" · 超出软预算"+(m.missing?"至少 ":" ")+(m.known-m.limit);}
+    return used+(m.missing?" · 软预算 "+m.limit:" · 剩余 "+(m.limit-m.known));
+}
 
 export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Disposable {
     private readonly changes = new vscode.EventEmitter<Branch|undefined>();
@@ -38,6 +45,10 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
             path.basename(root));
         status.item.tooltip=root;
         rows.push(status);
+        if(result.meter){
+            const m=result.meter;
+            rows.push(branch("修复用量",m.over||m.missing?"warning":"dashboard",usageLabel(m)));
+        }
         if(result.reason) {rows.push(branch(result.reason,"info"));}
         if(info?.files!==undefined) {
             const perf=branch("代码索引","database",info.files+" 个文件 · "+(info.functions??0)+" 个函数 · 重建 "+info.reparsed);

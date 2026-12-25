@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "7.7.0",
+    "version": "7.8.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {

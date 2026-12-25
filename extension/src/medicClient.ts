@@ -22,6 +22,7 @@ export interface Quote {
     parts:{system:number;failure:number;files:number;feedback?:number};
 }
 export interface Result {
+    meter?: {known:number;missing:number;limit:number|null;over:boolean|null};
     reduction?: {original:number; value:string|unknown[]; valueJson:string; calls:number;
         status:"minimal"|"budget"|"inconclusive"; failure:string};
     reviewed?:string;filename?:string;code?:string;matrix?:number[][];selected?:number[];covered?:number;targets?:[string,number,number][];
