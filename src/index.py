@@ -10,6 +10,7 @@ from threading import RLock
 from time import perf_counter
 
 from .retrieval import bind_edges, modules, propagate, words
+from .symptoms import FunctionSearch, functions
 from .workspace import SECRET, digest, editable
 
 DEFAULT_BUDGET = 12000
@@ -25,6 +26,8 @@ class Entry:
     definitions: dict = field(default_factory=lambda: defaultdict(list))
     calls: dict = field(default_factory=lambda: defaultdict(list))
     links: list = field(default_factory=list)
+    spans: list = field(default_factory=list)
+    functions: list | None = None
     parsed: bool = True
     excluded: bool = False
 
@@ -40,18 +43,22 @@ def analyze(path, text, sha, namespace):
         return entry
     bind_edges(path, tree, namespace, "graph", lambda *args: entry.links.append(args))
 
+    spans = []
     stack = [(tree, ())]
     while stack:
         node, scope = stack.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             scope = (*scope, node.name)
             entry.definitions[node.name.lower()].append((node.lineno, ".".join(scope)))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            spans.append((node.lineno, node.end_lineno, ".".join(scope)))
         if isinstance(node, ast.Call):
             func = node.func
             name = getattr(func, "id", None) or getattr(func, "attr", None)
             if name:
                 entry.calls[name.lower()].append(node.lineno)
         stack.extend((child, scope) for child in ast.iter_child_nodes(node))
+    entry.spans = spans
     return entry
 
 
@@ -82,6 +89,7 @@ class RepositoryIndex:
         self.entries = {}
         self.postings = defaultdict(dict)
         self.edges = {}
+        self.function_index = None
         self.lock = RLock()
 
     def _refresh(self, files):
@@ -112,12 +120,18 @@ class RepositoryIndex:
             for a, b, weight, label in self.entries[p].links:
                 if a != b and not self.entries[b].excluded and weight > links[a].get(b, (0,))[0]:
                     links[a][b] = (weight, label)
+        self.function_index = None
         self.edges = links
         self.lengths = {p: self.entries[p].frequencies.total() for p in hashes}
         self.average = sum(self.lengths.values()) / max(1, len(hashes)) or 1
         return len(dirty)
 
-    def _search(self, error, focus):
+    def _search(self, error, focus, description=False):
+        extra, strengths = {}, {}
+        if description:
+            if self.function_index is None:
+                self.function_index = FunctionSearch(self.entries)
+            extra, strengths = self.function_index.search(error, self.entries)
         query = set(words(error))
         identifiers = {x.lower() for x in re.findall(r"[^\W\d]\w*", error)}
         msg = error.lower()
@@ -148,6 +162,9 @@ class RepositoryIndex:
             for term in identifiers & item.calls.keys():
                 for n in item.calls[term]:
                     points.append((3, n, "call " + term))
+            if description:
+                points = [point for point in points if point[0] <= 1]
+                points.extend((2 + weight, n, label) for weight, n, label in extra.get(p, []))
             if not points and p == focus:
                 points = [(4, 1, "focus")]
             distinct = {}
@@ -162,6 +179,12 @@ class RepositoryIndex:
                 default=0,
             )
             base[p] = 0.5 * scores[p] / top + 0.4 * evidence + 0.1 * (p == focus)
+            if description:
+                base[p] = (
+                    0.3 * scores[p] / top
+                    + 0.6 * max(strengths.get(p, 0), float(p in hits))
+                    + 0.1 * (p == focus)
+                )
         gains = propagate(base, self.edges)
         rows = []
         for path, seed in base.items():
@@ -173,7 +196,9 @@ class RepositoryIndex:
                     "score": round(0.75 * seed + 0.25 * gain, 6),
                     "lexical": round(scores[path] / top, 4),
                     "frame": path in hits,
-                    "definition": any(t in (1, 2) for t, _, _ in points),
+                    "definition": any(
+                        label.startswith(("def ", "function ")) for _, _, label in points
+                    ),
                     "reason": why,
                     "editable": editable(path),
                     "line": points[0][1] if points else 1,
@@ -182,16 +207,23 @@ class RepositoryIndex:
             )
         return sorted(rows, key=lambda r: (-r["score"], r["path"])), anchors
 
-    def retrieve(self, files, error, focus="", budget=DEFAULT_BUDGET):
+    def retrieve(self, files, error, focus="", budget=DEFAULT_BUDGET, *, description=False):
         if not 1 <= budget <= MAX_BUDGET:
             raise ValueError(f"字符预算须在 1 到 {MAX_BUDGET} 之间")
         start = perf_counter()
         with self.lock:
             dirty = self._refresh(files)
             indexed = perf_counter()
-            rows, anchors = self._search(error, focus)
+            if description and self.function_index is None:
+                for path, entry in self.entries.items():
+                    if entry.functions is None:
+                        entry.functions = (
+                            list(functions(files[path], entry.spans)) if entry.spans else []
+                        )
+            rows, anchors = self._search(error, focus, description)
             stats = {
                 "files": len(self.entries),
+                "functions": sum(len(e.spans) for e in self.entries.values()),
                 "reparsed": dirty,
                 "excluded": sum(e.excluded for e in self.entries.values()),
                 "syntax_fallbacks": sum(not e.parsed for e in self.entries.values()),

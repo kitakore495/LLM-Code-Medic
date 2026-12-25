@@ -17,8 +17,10 @@ def locate(files, error, variant, focus, budget=DEFAULT_BUDGET):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
     stats = {}
-    if variant == "focused":
-        rows, blocks, stats = _index.retrieve(files, error, focus, budget)
+    if variant in ("focused", "symptom"):
+        rows, blocks, stats = _index.retrieve(
+            files, error, focus, budget, description=variant == "symptom"
+        )
     else:
         rows = rank(files, error, variant, focus)
         blocks = context(files, rows, error, budget)
@@ -36,6 +38,18 @@ def diagnose(root: Path, error: str, variant="focused", focus="", budget=DEFAULT
     if not error.strip() and not focus:
         raise ValueError("请提供错误信息或焦点文件")
     info, _ = locate(snapshot(root), error, variant, focus, budget)
+    if variant == "symptom" and not any(
+        r["lexical"] or r["frame"] or r["definition"] for r in info["ranking"]
+    ):
+        return {
+            "status": "NEEDS_INPUT",
+            "variant": variant,
+            "reason": "没有匹配到描述。请补充源码中的关键词、报错原文或文件行号。",
+            **info,
+            "ranking": [],
+            "evidence": [],
+            "code_chars": 0,
+        }
     return {"status": "LOCATED", "variant": variant, **info}
 
 

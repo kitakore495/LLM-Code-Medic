@@ -9,7 +9,7 @@ export interface Check { cases: Record<string, string>; }
 export interface Result {
     status: string; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
-    index?: {files:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
+    index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
         provider: string; served?: string; model?: string; elapsed_ms?: number;
         usage?: {total_tokens?: number}; check?: Check;
@@ -86,13 +86,13 @@ export class DiagnosticWorker implements vscode.Disposable {
         });
         child.stderr.resume();
     }
-    query(root:string,focus:string,error:string,budget:number):Promise<Result>{
+    query(root:string,focus:string,error:string,budget:number,variant="focused"):Promise<Result>{
         if(this.pending) {return Promise.reject(new Error("诊断正在执行"));}
         clearTimeout(this.idle);
         if(!this.process){this.start();}
         return new Promise((resolve,reject)=>{
             this.pending={resolve,reject,timer:setTimeout(()=>this.stop("诊断超时"),60000)};
-            this.process!.stdin.write(JSON.stringify({root,focus,error,budget})+"\n","utf8");
+            this.process!.stdin.write(JSON.stringify({root,focus,error,budget,variant})+"\n","utf8");
         });
     }
 }

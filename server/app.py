@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.engine import diagnose, repair
 
-app = FastAPI(title="LLM Code Medic", version="0.3.0")
+app = FastAPI(title="LLM Code Medic", version="0.4.0")
 busy = threading.Lock()
 
 
@@ -19,7 +19,7 @@ class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
     error_message: str = Field(max_length=6000)
     focus: str = ""
-    variant: Literal["lexical", "imports", "graph", "focused"] = "focused"
+    variant: Literal["lexical", "imports", "graph", "focused", "symptom"] = "focused"
     budget: int = Field(default=12000, ge=1, le=48000)
 
 

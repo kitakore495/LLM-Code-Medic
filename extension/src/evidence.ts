@@ -40,7 +40,7 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
         rows.push(status);
         if(result.reason) {rows.push(branch(result.reason,"info"));}
         if(info?.files!==undefined) {
-            const perf=branch("代码索引","database",info.files+" 个文件 · 重建 "+info.reparsed);
+            const perf=branch("代码索引","database",info.files+" 个文件 · "+(info.functions??0)+" 个函数 · 重建 "+info.reparsed);
             perf.item.tooltip="更新 "+info.index_ms+" ms · 查询 "+info.search_ms+" ms · 语法降级 "+info.syntax_fallbacks;
             rows.push(perf);
             if(info.excluded) {rows.push(branch("已排除可能含密钥的文件","shield",String(info.excluded)));}
@@ -52,7 +52,17 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
         for(const hit of result.ranking??[]) {
             const blocks=(result.evidence??[]).filter(b=>b.path===hit.path);
             const line=hit.line ?? blocks[0]?.start ?? 1;
-            const node=branch(path.basename(hit.path),"file-code","L"+line+" · "+hit.score.toFixed(3));
+            const uri=vscode.Uri.file(path.join(root,hit.path));
+            const spans=blocks.map(b=>{
+                const child=branch("L"+b.start+"–"+b.end,"selection",
+                    b.start<=line && line<=b.end ? hit.match : "");
+                child.item.command={command:"vscode.open",title:"选中片段",arguments:[
+                    uri,{selection:new vscode.Range(b.start-1,0,b.end,0),preview:true}
+                ]};
+                return child;
+            });
+            const node=branch(path.basename(hit.path),"file-code","L"+line+" · "+hit.score.toFixed(3),spans);
+            if(spans.length){node.item.collapsibleState=vscode.TreeItemCollapsibleState.Collapsed;}
             const details=[hit.path,hit.match,hit.reason,
                 blocks.length ? "片段 "+blocks.map(b=>b.start+"–"+b.end).join(", ") : "未纳入上下文"];
             node.item.tooltip=details.filter(Boolean).join("\n");

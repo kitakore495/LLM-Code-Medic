@@ -18,7 +18,9 @@ def main():
     parser.add_argument("--stdin", action="store_true")
     parser.add_argument("--focus", default="")
     parser.add_argument(
-        "--variant", choices=["lexical", "imports", "graph", "focused"], default="focused"
+        "--variant",
+        choices=["lexical", "imports", "graph", "focused", "symptom"],
+        default="focused",
     )
     parser.add_argument(
         "--budget", type=int, default=12000, help="Maximum number of source characters"

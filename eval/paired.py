@@ -17,7 +17,7 @@ from src.verify import run_tests, verdict
 from src.workspace import SECRET, apply_edits, digest
 
 MODELS = tuple(DEFAULTS)
-VARIANTS = ("lexical", "imports", "graph", "focused")
+VARIANTS = ("lexical", "imports", "graph", "focused", "symptom")
 ONLINE = ("checkout", "pagination", "inventory")
 HIDDEN = "tests/test_private.py"
 
@@ -40,8 +40,8 @@ def metrics(task, trace):
     results = {}
     for variant in VARIANTS:
         rows = (
-            RepositoryIndex().retrieve(task.files, trace)[0]
-            if variant == "focused"
+            RepositoryIndex().retrieve(task.files, trace, description=variant == "symptom")[0]
+            if variant in ("focused", "symptom")
             else rank(task.files, trace, variant)
         )
         order = [r["path"] for r in rows if r["editable"]]

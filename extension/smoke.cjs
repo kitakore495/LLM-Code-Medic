@@ -18,7 +18,7 @@ exports.run = async function() {
     const ctx={extensionPath:__dirname,subscriptions:[]};
     let confirm="放弃", errors=[], interfere=false;
     const view=register(ctx,{
-        showInputBox:async()=>"threshold",
+        showInputBox:async opts=>opts.value===""?"delivery fee":"threshold",
         showQuickPick:async()=>"replay",
         showWarningMessage:async()=>"继续",
         showInformationMessage:async(message,...actions)=>{
@@ -48,6 +48,17 @@ exports.run = async function() {
     }
     await command("diagnose");
     assert.ok(view.getChildren().some(n=>n.item.description?.includes("重建 0")));
+    await command("symptom");
+    assert.deepEqual(errors,[]);
+    const results=view.getChildren().find(n=>n.item.label==="定位依据");
+    const rate=results.children.find(n=>n.item.label==="rates.py");
+    assert.ok(rate.item.tooltip.includes("delivery_fee"));
+    const span=rate.children[0].item.command;
+    if(vscode.version){
+        await vscode.commands.executeCommand(span.command,...span.arguments);
+        const editor=vscode.window.activeTextEditor;
+        assert.ok(editor.document.getText(editor.selection).includes("def delivery_fee"));
+    }
     await command("fix");
     assert.deepEqual(errors,[]);
     assert.deepEqual(await read(), originals);

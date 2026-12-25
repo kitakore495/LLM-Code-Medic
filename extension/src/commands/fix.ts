@@ -63,6 +63,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         const focus=target && target.fsPath.endsWith(".py") && vscode.workspace.getWorkspaceFolder(target)===folder ?
             path.relative(root,target.fsPath).split(path.sep).join("/") : "";
         const repair=action==="fix";
+        const describe=action==="symptom";
         const budget=vscode.workspace.getConfiguration("codeMedic",folder.uri).get<number>("contextChars",12000);
         const args=["repair",root,"--focus",focus,"--budget",String(budget)];
         if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)===folder)) {
@@ -71,8 +72,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         const editor=vscode.window.activeTextEditor;
         const selection = editor && editor.document.uri.toString()===target?.toString() &&
             !editor.selection.isEmpty ? editor.document.getText(editor.selection).slice(0,6000) : "";
-        const error= !repair && selection ? selection : await dialogs.showInputBox({
-            prompt:"输入报错或符号名。修复模式会运行 pytest",value:focus});
+        const error= !repair && !describe && selection ? selection : await dialogs.showInputBox({
+            prompt:describe?"描述故障，尽量使用源码语言，例如 delivery fee for free orders":"输入报错或符号名。修复模式会运行 pytest",value:describe?"":focus});
         if(error===undefined) {return;}
         if(repair) {
             const provider=await dialogs.showQuickPick(["replay","deepseek","gemini"],{title:"选择补丁来源，replay 仅用于 checkout 示例"});
@@ -86,7 +87,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         }
         view.state(repair?"正在验证补丁":"正在建立索引");
         const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在分析项目"},
-            ()=>repair?run(ctx,args,error):worker.query(root,focus,error,budget));
+            ()=>repair?run(ctx,args,error):worker.query(root,focus,error,budget,describe?"symptom":"focused"));
         view.show(root,result);
         if(id==="llm-code-medic") {
             await vscode.commands.executeCommand("medic.evidence.focus").then(undefined,()=>undefined);
@@ -144,7 +145,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             await apply(items);
         }else{view.mark("已放弃，未写入");}
     }
-    for(const action of ["fix","diagnose","undo"]) {
+    for(const action of ["fix","diagnose","symptom","undo"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;

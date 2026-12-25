@@ -172,8 +172,10 @@ def evaluate(name, budgets, variants, descriptions=False):
                 query = DESCRIPTIONS.get(task, query)
             for budget in budgets:
                 t = perf_counter()
-                if variant in ("focused", "rerank"):
-                    rows, blocks, stats = index.retrieve(files, query, budget=budget)
+                if variant in ("focused", "rerank", "symptom"):
+                    rows, blocks, stats = index.retrieve(
+                        files, query, budget=budget, description=variant == "symptom"
+                    )
                     if variant == "rerank":
                         blocks = context(files, rows, query, budget)
                 else:
@@ -223,7 +225,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--variants",
         nargs="+",
-        choices=["graph", "rerank", "focused"],
+        choices=["graph", "rerank", "focused", "symptom"],
         default=["graph", "rerank", "focused"],
     )
     parser.add_argument("--budgets", type=int, nargs="+", default=[2000, 6000, 12000])

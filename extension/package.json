@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python fault localization and test-verified patch review",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -17,6 +17,7 @@
         "Other"
     ],
     "activationEvents": [
+        "onCommand:llm-code-medic.symptom",
         "onCommand:llm-code-medic.fix",
         "onCommand:llm-code-medic.diagnose",
         "onCommand:llm-code-medic.undo",
@@ -25,6 +26,11 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {
+                "command": "llm-code-medic.symptom",
+                "title": "Code Medic: 按故障描述查找代码",
+                "icon": "$(symbol-method)"
+            },
             {
                 "command": "llm-code-medic.fix",
                 "title": "Code Medic: 验证并预览修复",
@@ -62,6 +68,11 @@
             ],
             "view/title": [
                 {
+                    "command": "llm-code-medic.symptom",
+                    "when": "view == medic.evidence",
+                    "group": "navigation@3"
+                },
+                {
                     "command": "llm-code-medic.diagnose",
                     "when": "view == medic.evidence",
                     "group": "navigation@0"
@@ -90,7 +101,7 @@
         "viewsWelcome": [
             {
                 "view": "medic.evidence",
-                "contents": "选择报错文本，或输入 Python 符号名。\\n[只读诊断](command:llm-code-medic.diagnose)\\n[验证并预览修复](command:llm-code-medic.fix)"
+                "contents": "选择报错文本，或输入 Python 符号名。\\n[按故障描述查找](command:llm-code-medic.symptom)\n[只读诊断](command:llm-code-medic.diagnose)\\n[验证并预览修复](command:llm-code-medic.fix)"
             }
         ],
         "configuration": {
