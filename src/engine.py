@@ -86,8 +86,32 @@ def changes(files, candidate):
             continue
         lines = list(unified_diff(old.splitlines(True), new.splitlines(True), "a/" + p, "b/" + p))
         warnings = lost_comparison_cases(old, new)
-        if re.search(r"(?m)^\+.*(?:except\b|return (?:None|0|False)\b|#\s*type:)", "".join(lines)):
-            warnings.append("请检查新增异常处理或默认值")
+        # A comparison edit can leave both return values unchanged. Compare
+        # conditional return prefixes within each diff hunk before warning.
+        hunks = re.split(r"(?m)^@@ .*?@@.*$", "".join(lines[2:]))
+        for hunk in hunks:
+            removed = [line[1:].strip() for line in hunk.splitlines() if line.startswith("-")]
+            added = [line[1:].strip() for line in hunk.splitlines() if line.startswith("+")]
+            suspicious = False
+            for line in added:
+                if re.search(r"\bexcept\b|#\s*type:", line):
+                    suspicious = True
+                elif re.search(r"\breturn (?:None|0|False)\b", line):
+                    prefix, cond, rest = line.partition(" if ")
+                    tail = rest.partition(" else ")[2]
+                    if not (
+                        cond
+                        and tail
+                        and any(
+                            old_line.startswith(prefix + " if ")
+                            and old_line.partition(" else ")[2] == tail
+                            for old_line in removed
+                        )
+                    ):
+                        suspicious = True
+            if suspicious:
+                warnings.append("请检查新增异常处理或默认值")
+                break
         out.append(
             {
                 "path": p,

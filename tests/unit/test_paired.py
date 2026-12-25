@@ -110,3 +110,21 @@ def test_legacy_record_without_variant(monkeypatch):
     result = paired.score(task, record)
     assert result["variant"] == "graph"
     assert result["status"] == "VERIFIED"
+
+
+@pytest.mark.parametrize(
+    "replacement,alert",
+    [
+        ("return 0 if n >= 100 else 8", False),
+        ("return 0", True),
+        ("return False if n >= 100 else 8", True),
+        ("return 0 if n >= 100 else 9", True),
+        ("if n < 100: return None", True),
+    ],
+)
+def test_review_conditional_defaults(replacement, alert):
+    from src.engine import changes
+
+    before = {"a.py": "def fee(n):\n    return 0 if n > 100 else 8\n"}
+    after = {"a.py": f"def fee(n):\n    {replacement}\n"}
+    assert bool(changes(before, after)[0]["warnings"]) == alert
