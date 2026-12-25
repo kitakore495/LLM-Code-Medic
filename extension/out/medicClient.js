@@ -34,6 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiagnosticWorker = void 0;
+exports.runtime = runtime;
 exports.run = run;
 const node_child_process_1 = require("node:child_process");
 const path = __importStar(require("node:path"));

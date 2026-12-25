@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python fault localization and test-verified patch review",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -22,11 +22,16 @@
         "onCommand:llm-code-medic.fix",
         "onCommand:llm-code-medic.diagnose",
         "onCommand:llm-code-medic.undo",
+        "onView:medic.chat",
         "onView:medic.evidence"
     ],
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {
+                "command": "llm-code-medic.explain",
+                "title": "Code Medic: 解释选中代码"
+            },
             {
                 "command": "llm-code-medic.suggest",
                 "title": "Code Medic: 在线建议英文检索词并本地查找",
@@ -68,6 +73,11 @@
             ],
             "editor/context": [
                 {
+                    "command":"llm-code-medic.explain",
+                    "when":"editorHasSelection && resourceScheme == file",
+                    "group":"navigation@5"
+                },
+                {
                     "command": "llm-code-medic.fix",
                     "group": "1_modification"
                 }
@@ -95,7 +105,15 @@
                 }
             ]
         },
+        "viewsContainers": {
+            "activitybar": [
+                {"id":"medic-assistant","title":"Code Medic","icon":"media/chat.svg"}
+            ]
+        },
         "views": {
+            "medic-assistant":[
+                {"id":"medic.chat","name":"代码问答","type":"webview"}
+            ],
             "explorer": [
                 {
                     "id": "medic.evidence",

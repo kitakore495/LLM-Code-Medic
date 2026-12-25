@@ -22,7 +22,7 @@ def generate(provider, payload):
     return request_json(provider, payload, SYSTEM)
 
 
-def request_json(provider, payload, system):
+def connection(provider, prompt):
     base, default = DEFAULTS[provider]
     prefix = provider.upper()
     if provider == "deepseek" and os.getenv("DEEPSEEK_API_BASE", "").rstrip("/") not in {
@@ -35,7 +35,6 @@ def request_json(provider, payload, system):
     model = os.getenv("MEDIC_" + prefix + "_MODEL") or default
     if not key:
         raise ValueError(f"缺少 {prefix}_API_KEY")
-    prompt = json.dumps(payload, ensure_ascii=False)
     if SECRET.search(prompt) or any(
         os.getenv(p.upper() + "_API_KEY") and os.environ[p.upper() + "_API_KEY"] in prompt
         for p in DEFAULTS
@@ -45,6 +44,12 @@ def request_json(provider, payload, system):
     if effort not in {"default", "low", "medium", "high"}:
         raise ValueError("MEDIC_GEMINI_EFFORT 必须为 default/low/medium/high")
     option = {} if effort == "default" else {"reasoning_effort": effort}
+    return base, key, model, effort, option
+
+
+def request_json(provider, payload, system):
+    prompt = json.dumps(payload, ensure_ascii=False)
+    base, key, model, effort, option = connection(provider, prompt)
     start = monotonic()
     try:
         res = httpx.post(

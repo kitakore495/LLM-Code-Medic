@@ -1,0 +1,294 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Chat = exports.stream = void 0;
+exports.registerChat = registerChat;
+const vscode = __importStar(require("vscode"));
+const node_child_process_1 = require("node:child_process");
+const node_crypto_1 = require("node:crypto");
+const medicClient_1 = require("./medicClient");
+const stream = (ctx, req, signal, delta) => {
+    const { engine, python } = (0, medicClient_1.runtime)(ctx);
+    return new Promise((resolve, reject) => {
+        const child = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", "src.chat"], { cwd: engine, windowsHide: true, timeout: 100000, signal });
+        let buffer = "", model = "", failure = "";
+        child.on("error", () => reject(new Error("无法启动聊天进程，请检查 Python 环境")));
+        child.stderr.resume();
+        child.stdin.on("error", () => reject(new Error("聊天进程无法接收输入")));
+        child.stdout.setEncoding("utf8").on("data", chunk => {
+            buffer += chunk;
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) {
+                try {
+                    const item = JSON.parse(line);
+                    if (item.type === "delta" && typeof item.text === "string") {
+                        delta(item.text);
+                    }
+                    else if (item.type === "done") {
+                        model = item.model;
+                    }
+                    else if (item.type === "error") {
+                        failure = item.text;
+                    }
+                    else {
+                        throw new Error();
+                    }
+                }
+                catch {
+                    failure = "无法解析回答，请重试";
+                    child.kill();
+                }
+            }
+        });
+        child.on("close", code => {
+            if (code === 0 && model && !failure) {
+                resolve(model);
+            }
+            else {
+                reject(new Error(failure || "连接中断或超时，回答未完成"));
+            }
+        });
+        child.stdin.end(JSON.stringify(req), "utf8");
+    });
+};
+exports.stream = stream;
+class Chat {
+    ctx;
+    send;
+    confirm;
+    view;
+    provider = "deepseek";
+    history = [];
+    selection = "";
+    draft = "";
+    partial = "";
+    note = "";
+    active;
+    ready = false;
+    constructor(ctx, send = exports.stream, confirm = async (provider, detail) => await vscode.window.showWarningMessage("发送至 " + provider + "？可能产生费用，请检查下列对话和代码。", { modal: true, detail }, "发送") === "发送") {
+        this.ctx = ctx;
+        this.send = send;
+        this.confirm = confirm;
+    }
+    render() {
+        if (!this.ready) {
+            return;
+        }
+        void this.view?.webview.postMessage({ type: "state", provider: this.provider, history: this.history,
+            selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, busy: !!this.active });
+    }
+    cancel() {
+        const old = this.active;
+        this.active = undefined;
+        old?.abort();
+        this.partial = "";
+    }
+    reset() {
+        this.cancel();
+        this.history = [];
+        this.selection = "";
+        this.draft = "";
+        this.note = "";
+    }
+    dispose() { this.reset(); this.ready = false; this.view = undefined; }
+    resolveWebviewView(view) {
+        this.view = view;
+        this.ready = false;
+        const base = vscode.Uri.joinPath(this.ctx.extensionUri, "media");
+        const web = view.webview;
+        web.options = { enableScripts: true, localResourceRoots: [base] };
+        const asset = (name) => web.asWebviewUri(vscode.Uri.joinPath(base, name)).toString();
+        const nonce = (0, node_crypto_1.randomBytes)(18).toString("base64");
+        const listener = web.onDidReceiveMessage(m => this.receive(m));
+        view.onDidDispose(() => { listener.dispose(); if (this.view === view) {
+            this.dispose();
+        } });
+        web.html = html(nonce, web.cspSource, asset("chat.css"), asset("chat.js"));
+    }
+    async attach(editor = vscode.window.activeTextEditor, explain = false) {
+        if (this.active) {
+            return;
+        }
+        if (!vscode.workspace.isTrusted || !editor || editor.selection.isEmpty ||
+            editor.document.uri.scheme !== "file" || !vscode.workspace.getWorkspaceFolder(editor.document.uri)) {
+            this.note = "请先在受信工作区的本地文件中选中代码";
+        }
+        else {
+            const text = editor.document.getText(editor.selection);
+            if (text.length > 8000) {
+                this.note = "选区超过 8000 字符，请缩小范围";
+            }
+            else {
+                this.selection = text;
+                if (explain) {
+                    this.draft = "请解释这段代码的执行流程，并指出值得测试的边界情况。";
+                }
+                this.note = "已附加选区快照，尚未发送";
+            }
+        }
+        this.render();
+    }
+    async receive(m) {
+        if (!m || typeof m.type !== "string") {
+            return;
+        }
+        if (m.type === "ready") {
+            this.ready = true;
+            this.render();
+            return;
+        }
+        if (m.type === "clear") {
+            this.reset();
+            this.render();
+            return;
+        }
+        if (m.type === "stop" && this.active) {
+            this.cancel();
+            this.note = "已停止，未完成的回答不会用于追问";
+            this.render();
+            return;
+        }
+        if (this.active) {
+            return;
+        }
+        if (m.type === "draft" && typeof m.text === "string") {
+            this.draft = m.text.slice(0, 3000);
+            return;
+        }
+        if (m.type === "attach") {
+            return this.attach();
+        }
+        if (m.type === "remove") {
+            this.selection = "";
+            this.note = "";
+            this.render();
+            return;
+        }
+        if (m.type === "provider" && ["deepseek", "gemini"].includes(m.value)) {
+            if (m.value !== this.provider) {
+                this.history = [];
+                this.provider = m.value;
+                this.note = "已切换模型服务并清空对话";
+            }
+            this.render();
+            return;
+        }
+        if (m.type !== "ask" || typeof m.text !== "string" || !m.text.trim() || m.text.length > 3000) {
+            return;
+        }
+        if (!vscode.workspace.isTrusted) {
+            this.note = "请使用受信工作区";
+            this.render();
+            return;
+        }
+        this.draft = m.text;
+        const content = this.draft.trim() + (this.selection ? "\n\n选中代码\n" + this.selection : "");
+        let last = this.history.slice(-4);
+        while (last.length && last.reduce((n, x) => n + x.content.length, content.length) > 24000) {
+            last = last.slice(2);
+        }
+        const messages = [...last, { role: "user", content }];
+        const detail = messages.map(t => (t.role === "user" ? "你" : "助手") + "\n" + t.content).join("\n\n");
+        const controller = new AbortController();
+        this.active = controller;
+        this.note = "等待确认";
+        this.render();
+        try {
+            const allowed = await this.confirm(this.provider, detail);
+            if (controller.signal.aborted) {
+                return;
+            }
+            if (!allowed) {
+                this.note = "已取消，未发送";
+                return;
+            }
+            this.note = "正在回答";
+            this.render();
+            const model = await this.send(this.ctx, { provider: this.provider, messages }, controller.signal, text => {
+                if (controller.signal.aborted) {
+                    return;
+                }
+                this.partial += text;
+                void this.view?.webview.postMessage({ type: "delta", text });
+            });
+            if (controller.signal.aborted) {
+                return;
+            }
+            if (!this.partial.trim()) {
+                throw new Error("未收到回答");
+            }
+            this.history = [...messages, { role: "assistant", content: this.partial }];
+            this.selection = "";
+            this.draft = "";
+            this.note = model + " · 仅保留最近三轮";
+        }
+        catch (e) {
+            if (!controller.signal.aborted) {
+                this.note = e instanceof Error ? e.message : "提问失败";
+            }
+        }
+        finally {
+            if (this.active === controller) {
+                this.active = undefined;
+                this.partial = "";
+                this.render();
+            }
+        }
+    }
+}
+exports.Chat = Chat;
+function registerChat(ctx) {
+    const chat = new Chat(ctx);
+    ctx.subscriptions.push(chat, vscode.window.registerWebviewViewProvider("medic.chat", chat), vscode.commands.registerTextEditorCommand("llm-code-medic.explain", editor => {
+        void chat.attach(editor, true);
+        void vscode.commands.executeCommand("medic.chat.focus");
+    }));
+}
+function html(nonce, source, css, js) {
+    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src ' + source + '; script-src \'nonce-' + nonce + '\';">' +
+        '<link href="' + css + '" rel="stylesheet"></head><body>' +
+        '<header><select id="provider" aria-label="服务商"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select>' +
+        '<button id="clear">新对话</button></header>' +
+        '<main id="thread" role="log"></main>' +
+        '<footer><div id="note" role="status"></div><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>' +
+        '<textarea id="draft" aria-label="问题" rows="4" maxlength="3000" placeholder="询问代码或描述问题…"></textarea>' +
+        '<div class="actions"><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>' +
+        '<button id="stop" hidden>停止</button><button id="ask">发送 ↵</button></div>' +
+        '<small>只读 · 发送前确认 · Shift + Enter 换行</small></footer>' +
+        '<script nonce="' + nonce + '" src="' + js + '"></script></body></html>';
+}
+//# sourceMappingURL=chat.js.map

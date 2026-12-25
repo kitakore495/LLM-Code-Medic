@@ -17,7 +17,7 @@ export interface Result {
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];
     evidence?: {path: string; start: number; end: number}[];
 }
-function runtime(ctx:vscode.ExtensionContext) {
+export function runtime(ctx:vscode.ExtensionContext) {
     const engine = path.dirname(ctx.extensionPath);
     const python = path.join(engine, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
     return {engine,python};

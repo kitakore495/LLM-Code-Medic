@@ -241,3 +241,4 @@ docs/*.jsonl
 .env.*
 !.env.example
 *.bundle
+/docs/interview/
