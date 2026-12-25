@@ -82,6 +82,15 @@ exports.run=async function(editor){
         assert.ok(!JSON.stringify(requests.at(-1)).includes("Repository excerpts"));
         await chat.receive({type:"clear"});
         await chat.receive({type:"lookup",text:"delivery_fee"});
+        const definition=chat.sources.find(s=>s.symbols?.some(a=>a.name==="delivery_fee" && a.complete));
+        assert.ok(definition);
+        await chat.receive({type:"definitions"});
+        assert.deepEqual(chat.sources.map(s=>s.path),["shop/rates.py"]);
+        await chat.receive({type:"drop",id:definition.id});
+        await chat.receive({type:"definitions"});
+        assert.deepEqual(chat.sources,[]);
+        await chat.receive({type:"lookup",text:"delivery_fee"});
+        console.log("MEDIC_DEFINITION_OK: complete filter remove");
         const quote=chat.sources.find(s=>s.path==="shop/quote.py");
         await chat.receive({type:"chain",id:quote.id});
         assert.deepEqual(chat.sources.map(s=>s.path).sort(),["shop/quote.py","shop/rates.py"]);
@@ -95,6 +104,21 @@ exports.run=async function(editor){
             assert.equal(requests.length,count);
             assert.ok(chat.note.includes("改变"),chat.note);
         }finally{fs.writeFileSync(file,original);}
+        assert.equal(require("node:path").basename(quote.root),"medic-smoke-checkout");
+        const duplicate=require("node:path").resolve(quote.root,"other_rates.py");
+        fs.writeFileSync(duplicate,"def delivery_fee(x): return 19\n",{flag:"wx"});
+        try{
+            await chat.receive({type:"lookup",text:"delivery_fee"});
+            assert.ok(chat.search.choices.includes("shop.rates.delivery_fee"));
+            await chat.receive({type:"resolve",id:"not.a.choice"});
+            assert.equal(chat.keywords,"");
+            await chat.receive({type:"resolve",id:"shop.rates.delivery_fee"});
+            assert.equal(chat.draft,"delivery_fee");
+            assert.equal(chat.sources[0].path,"shop/rates.py");
+            assert.ok(chat.sources[0].symbols[0].complete);
+            assert.equal(requests.length,count);
+            console.log("MEDIC_CHOICES_OK: local collision resolve");
+        }finally{fs.unlinkSync(duplicate);}
         console.log("MEDIC_SOURCES_OK: preview remove citation jump history stale");
         console.log("MEDIC_CHAT_OK: ready selection consent history switch stop");
     } finally {

@@ -9,6 +9,7 @@ export interface Change {
 }
 export interface Check { snapshot?:string; cases: Record<string, string>; }
 export interface Excerpt {
+    symbols?:{name:string;complete:boolean}[];
     path:string; start:number; end:number; sha:string; text:string; match:string; imports:string[];
 }
 export interface Result {
@@ -17,7 +18,7 @@ export interface Result {
     acceptance?:{before:Record<string,string>;after:Record<string,string>};
     status: string; snapshot?:string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
-    index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
+    index?: {choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
         round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
         usage?: {total_tokens?: number}; check?: Check;

@@ -84,7 +84,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             status:this.checking?"正在检查本机配置…":this.health?describeHealth(this.health,this.provider):"本机配置未检查",
             configured:this.health?.ready,checking:this.checking,
             history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
-            sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
+            choices:this.search.choices,sources:this.sources.map(s=>({...describe(s),text:s.text,symbols:s.symbols,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
             follow:this.follow?.refs.map(r=>r.path),removed:this.removed,selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,checks:this.checks,editing:this.editing,busy:!!this.active||this.editing});
     }
 
@@ -101,7 +101,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         this.follow=undefined;this.removed=false;
         this.checks="";
         this.history=[];
-        this.citations.clear();this.sources=[];this.keywords="";
+        this.citations.clear();this.sources=[];this.search.choices=[];this.keywords="";
         this.selection="";
         this.draft="";
         this.note="";
@@ -143,7 +143,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     }
 
     private async retrieve(text:string,follow?:Follow){
-        this.sources=[];
+        this.sources=[];this.search.choices=[];
         this.draft=text;
         const q=this.keywords.trim()||text.trim();
         if(!q && !follow){this.note="请先输入问题，建议包含函数名或英文关键词";this.render();return;}
@@ -195,7 +195,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
                 if(typeof result==="string"){this.note=result;}
                 else{
                     this.note=result.notice;this.follow=result.follow;
-                    this.draft="";this.checks="";this.keywords="";this.sources=[];this.removed=false;
+                    this.draft="";this.checks="";this.keywords="";this.sources=[];this.search.choices=[];this.removed=false;
                 }
             }catch(error){this.note=error instanceof Error?error.message:"修改停止";}
             finally{this.editing=false;this.render();}
@@ -204,6 +204,17 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         if(m.type==="keywords" && typeof m.text==="string"){this.keywords=m.text.slice(0,300);return;}
         if(m.type==="lookup" && typeof m.text==="string" && m.text.length<=3000){
             return this.retrieve(m.text);
+        }
+        if(m.type==="resolve" && this.search.choices.includes(m.id)){
+            this.keywords=m.id;
+            return this.retrieve(this.draft);
+        }
+        if(m.type==="definitions"){
+            const selected=this.sources.filter(s=>s.symbols?.length);
+            if(!selected.length){return;}
+            this.sources=selected;this.removed=true;
+            this.note="已只保留含命中定义的片段，依赖与调用方可能被移除。";
+            this.render();return;
         }
         if(m.type==="chain"){
             this.sources=reachable(this.sources,m.id);
@@ -215,7 +226,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             this.removed=true;this.note="已移除片段";this.render();return;
         }
         if(m.type==="discard"){
-            this.sources=[];this.removed=true;this.note="已移除本轮仓库片段";this.render();return;
+            this.sources=[];this.search.choices=[];this.removed=true;this.note="已移除本轮仓库片段";this.render();return;
         }
         if(m.type==="open"){
             const source=this.sources.find(s=>s.id===m.id) ??
@@ -229,7 +240,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         if(m.type==="attach"){return this.attach();}
         if(m.type==="remove"){this.selection="";this.note="";this.render();return;}
         if(m.type==="provider" && ["deepseek","gemini"].includes(m.value)){
-            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.follow=undefined;this.removed=false;this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";
+            if(m.value!==this.provider){this.history=[];this.citations.clear();this.sources=[];this.search.choices=[];this.follow=undefined;this.removed=false;this.provider=m.value;this.note="已切换服务并清空历史和仓库片段";
                 await this.ctx.globalState?.update("medic.provider",this.provider);}
             this.render();return;
         }
@@ -270,7 +281,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             }
             const refs=references(this.partial,sources);
             if(refs.length){this.citations.set(reply,refs);}
-            this.sources=[];
+            this.sources=[];this.search.choices=[];
             this.removed=false;this.selection="";this.keywords="";this.draft="";this.note=model+(sources.length?(refs.length?" · "+refs.length+" 处引用，请核对原文":" · 未匹配本轮引用"):" · 仅保留最近三轮");
         } catch(e){
             if(!controller.signal.aborted){this.note=e instanceof Error?e.message:"提问失败";}

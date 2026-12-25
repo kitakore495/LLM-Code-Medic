@@ -26,20 +26,39 @@ function action(label,type,id){
     button.onclick=()=>send(type,{id});
     return button;
 }
-function preview(sources){
+function preview(sources,choices=[]){
     const section=el("sources");
     section.replaceChildren();
-    section.hidden=!sources.length;
+    section.hidden=!sources.length&&!choices.length;
+    if(choices.length){
+        const block=document.createElement("details");
+        block.open=true;
+        const header=document.createElement("summary");
+        header.textContent="找到同名定义 · 选择后重新检索";
+        block.append(header);
+        for(const key of choices){block.append(action(key,"resolve",key));}
+        section.append(block);
+    }
     if(!sources.length){return;}
     const summary=document.createElement("summary");
-    summary.textContent="本轮 · "+sources.length+" 个片段 · "+sources.reduce((n,s)=>n+s.text.length,0)+" 字符";
+    summary.textContent="本轮 · "+sources.length+" 个片段 · "+sources.reduce((n,s)=>n+Array.from(s.text).length,0)+" 字符";
     const list=document.createElement("details");
     list.open=true;
-    list.append(summary,action("全部移除","discard"));
+    list.append(summary);
+    if(sources.some(s=>s.symbols?.length) && sources.some(s=>!s.symbols?.length)){
+        list.append(action("只留定义片段","definitions"));
+    }
+    list.append(action("全部移除","discard"));
     for(const s of sources){
         const item=document.createElement("details");
         const heading=document.createElement("summary");
         heading.textContent=s.label;
+        for(const symbol of s.symbols??[]){
+            const badge=document.createElement("span");
+            badge.className=symbol.complete?"whole":"partial";
+            badge.textContent=symbol.name+(symbol.complete?" · 定义完整":" · 定义截断");
+            heading.append(badge);
+        }
         const code=document.createElement("pre");
         code.textContent=s.text;
         const reason=document.createElement("small");
@@ -69,7 +88,7 @@ window.addEventListener("message",({data:s})=>{
             body.append(action(ref.label,"open",ref.id));
         }
     }
-    preview(s.sources);
+    preview(s.sources,s.choices);
     el("follow").hidden=!s.follow;
     el("follow").title="重新读取上次应用的文件，替换当前片段 "+(s.follow??[]).join("、");
     el("design").textContent=s.sources.length||s.removed?"生成修改":"为修改检索";

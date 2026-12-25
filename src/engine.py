@@ -13,7 +13,9 @@ from .workspace import SECRET, apply_edits, digest, snapshot
 _index = RepositoryIndex()
 
 
-def locate(files, error, variant, focus, budget=DEFAULT_BUDGET, *, include_imports=False):
+def locate(
+    files, error, variant, focus, budget=DEFAULT_BUDGET, *, include_imports=False, exact=False
+):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
     stats = {}
@@ -25,13 +27,14 @@ def locate(files, error, variant, focus, budget=DEFAULT_BUDGET, *, include_impor
             budget,
             description=variant == "symptom",
             include_imports=include_imports,
+            exact=exact,
         )
     else:
         rows = rank(files, error, variant, focus)
         blocks = context(files, rows, error, budget)
     evidence = [{k: v for k, v in b.items() if k != "text"} for b in blocks]
     return {
-        "ranking": [r for r in rows if r["score"] > 0][:8],
+        "ranking": [r for r in rows if r["score"] > 0 or r.get("symbols")][:8],
         "budget": budget,
         "index": stats,
         "evidence": evidence,

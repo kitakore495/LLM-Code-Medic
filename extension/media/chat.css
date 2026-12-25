@@ -22,7 +22,7 @@ small,#note,.welcome{color:var(--vscode-descriptionForeground)}
 small,#note{display:block;font-size:11px;line-height:1.6;margin:5px 0}
 details pre{max-height:130px;overflow:auto}
 summary{color:var(--vscode-textLink-foreground)}
-#sources{border-top:1px solid var(--vscode-panel-border);padding:6px 0}
+#sources{max-height:32vh;overflow:auto;border-top:1px solid var(--vscode-panel-border);padding:6px 0}
 #sources details details{margin:6px 0 6px 4px}
 #sources button,article button{margin:4px 4px 0 0;padding:4px 6px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}
 article button{display:block;max-width:100%;color:var(--vscode-textLink-foreground);background:var(--vscode-textCodeBlock-background)}
@@ -35,3 +35,6 @@ summary{overflow-wrap:anywhere}
 .engine button,nav button{font-size:12px;padding:4px 6px;white-space:nowrap}
 nav{flex-wrap:wrap;border-bottom:1px solid var(--vscode-panel-border);padding:0 0 9px}
 nav button{flex:1}
+
+#sources .whole,#sources .partial{display:inline-block;padding:1px 5px;margin:2px 4px;font-size:11px;border-radius:4px;background:var(--vscode-textCodeBlock-background);color:var(--vscode-foreground)}
+#sources .partial{color:var(--vscode-editorWarning-foreground)}

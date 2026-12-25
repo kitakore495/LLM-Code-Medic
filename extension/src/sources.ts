@@ -84,9 +84,11 @@ export async function openSource(s:Citation){
 export class SourceSearch {
     private worker:DiagnosticWorker;
     private serial=0;
+    choices:string[]=[];
     constructor(ctx:vscode.ExtensionContext){this.worker=new DiagnosticWorker(ctx);}
     dispose(){this.worker.dispose();}
     async lookup(query:string,signal:AbortSignal,follow?:Follow):Promise<Source[]>{
+        this.choices=[];
         if(!vscode.workspace.isTrusted){throw new Error("请先信任工作区");}
         const folders=vscode.workspace.workspaceFolders?.filter(f=>f.uri.scheme==="file")??[];
         if(!folders.length){throw new Error("请打开本地 Python 工作区");}
@@ -101,6 +103,7 @@ export class SourceSearch {
         try{
             const result=await this.worker.query(root.uri.fsPath,"",query,budget,follow?"follow":"context",follow?.refs);
             if(result.status==="ERROR"){throw new Error(result.reason||"检索失败");}
+            if(!signal.aborted){this.choices=result.index?.choices??[];}
             return (result.sources??[]).map(item=>({...item,root:root.uri.fsPath,id:"S"+(++this.serial)}));
         }finally{signal.removeEventListener("abort",stop);}
     }

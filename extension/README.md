@@ -2,7 +2,7 @@
 
 ## 安装与自检
 
-安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v7.0 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
+安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v7.1 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
 
 ~~~powershell
 python -m venv .venv
@@ -10,15 +10,21 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m src.doctor --bind
 ~~~
 
-在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-7.0.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
+在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-7.1.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
 
 绑定命令将版本和引擎绝对路径写入当前用户主目录的 .llm-code-medic/engine.json，不保存密钥。只绑定你信任的引擎，安装版会执行该目录下的 Python。移动引擎后请重新绑定并重载窗口。删除该文件可以解除绑定。不要把要分析的目标项目当作引擎。
 
 在线功能读取引擎根目录 .env 或进程环境变量中的 DEEPSEEK_API_KEY 和 GEMINI_API_KEY。侧栏下拉框的选择会保存在当前 VS Code 配置文件中，并作为行内在线补全、检索词建议与在线修复的优先选项。切换供应商会清空聊天历史与关联片段。模型已配置只表示存在本地凭证，未验证额度和连通性。
 
+## 检索 Python 定义
+
+在「本地检索词」输入函数名、类名加方法名或模块限定名，按 Enter 仅在本机检索。也可直接在问题里写函数名。点击同名候选会替换检索词并刷新片段，问题正文保持不变。可识别大小写一致的英文标识符，最多突出 4 个唯一命中，提供最多 6 个同名候选。
+
+「定义完整」表示当前片段从首个装饰器到函数末行连续可见，不保证所需依赖都在片段里。检索为完整函数预留最多四分之三的字符预算，其余空间按原有策略在相关位置间分配。超长函数可能只显示部分内容，可调整 codeMedic.contextChars，侧栏最多使用 6000 字符。「只留定义片段」保留含命中函数的整段代码，可能包含相邻行。重新检索即可恢复其他结果。
+
 ## 开发模式与示例
 
-直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v7.0)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
+直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v7.1)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
 
 1. 在 VS Code 打开仓库根目录下的 extension 文件夹，按 F5。启动配置会在开发宿主打开 examples/checkout。
 2. 在示例打开 shop/quote.py，命令面板运行 Code Medic: 只读诊断，输入 delivery_fee。展开资源管理器里的 Code Medic，点击「定位依据」下的文件跳转到对应行。悬停可查看相对路径、匹配原因和入选片段。再次诊断同一项目时，可在「代码索引」检查重建数。

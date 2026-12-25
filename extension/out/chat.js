@@ -138,7 +138,7 @@ class Chat {
             status: this.checking ? "正在检查本机配置…" : this.health ? (0, setup_1.describeHealth)(this.health, this.provider) : "本机配置未检查",
             configured: this.health?.ready, checking: this.checking,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),
-            sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
+            choices: this.search.choices, sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, symbols: s.symbols, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
             follow: this.follow?.refs.map(r => r.path), removed: this.removed, selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, checks: this.checks, editing: this.editing, busy: !!this.active || this.editing });
     }
     cancel() {
@@ -156,6 +156,7 @@ class Chat {
         this.history = [];
         this.citations.clear();
         this.sources = [];
+        this.search.choices = [];
         this.keywords = "";
         this.selection = "";
         this.draft = "";
@@ -207,6 +208,7 @@ class Chat {
     }
     async retrieve(text, follow) {
         this.sources = [];
+        this.search.choices = [];
         this.draft = text;
         const q = this.keywords.trim() || text.trim();
         if (!q && !follow) {
@@ -314,6 +316,7 @@ class Chat {
                     this.checks = "";
                     this.keywords = "";
                     this.sources = [];
+                    this.search.choices = [];
                     this.removed = false;
                 }
             }
@@ -333,6 +336,21 @@ class Chat {
         if (m.type === "lookup" && typeof m.text === "string" && m.text.length <= 3000) {
             return this.retrieve(m.text);
         }
+        if (m.type === "resolve" && this.search.choices.includes(m.id)) {
+            this.keywords = m.id;
+            return this.retrieve(this.draft);
+        }
+        if (m.type === "definitions") {
+            const selected = this.sources.filter(s => s.symbols?.length);
+            if (!selected.length) {
+                return;
+            }
+            this.sources = selected;
+            this.removed = true;
+            this.note = "已只保留含命中定义的片段，依赖与调用方可能被移除。";
+            this.render();
+            return;
+        }
         if (m.type === "chain") {
             this.sources = (0, sources_1.reachable)(this.sources, m.id);
             this.note = "已保留当前文件和片段中可见的导入链，重新检索可恢复全部结果";
@@ -348,6 +366,7 @@ class Chat {
         }
         if (m.type === "discard") {
             this.sources = [];
+            this.search.choices = [];
             this.removed = true;
             this.note = "已移除本轮仓库片段";
             this.render();
@@ -386,6 +405,7 @@ class Chat {
                 this.history = [];
                 this.citations.clear();
                 this.sources = [];
+                this.search.choices = [];
                 this.follow = undefined;
                 this.removed = false;
                 this.provider = m.value;
@@ -462,6 +482,7 @@ class Chat {
                 this.citations.set(reply, refs);
             }
             this.sources = [];
+            this.search.choices = [];
             this.removed = false;
             this.selection = "";
             this.keywords = "";

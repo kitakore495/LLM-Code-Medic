@@ -8,12 +8,16 @@ from .engine import diagnose, locate
 from .workspace import SECRET, digest, editable, snapshot
 
 
-def chat_context(root, query, budget):
+def chat_context(root, query, budget, *, exact=True):
     """Private editor preview only. Normal diagnosis never returns source text."""
     if not query.strip() or not 1 <= budget <= 6000:
         raise ValueError("请输入检索词，代码预算为 1 到 6000 字符")
-    files = snapshot(root)
-    info, blocks = locate(files, query, "symptom", "", budget, include_imports=True)
+    return preview(snapshot(root), query, budget, exact=exact)
+
+
+def preview(files, query, budget, *, exact):
+    """Build the editor preview against one immutable snapshot."""
+    info, blocks = locate(files, query, "symptom", "", budget, include_imports=True, exact=exact)
     # Give each leading file a slot before returning secondary ranges.
     selected = []
     remaining = []
@@ -25,8 +29,21 @@ def chat_context(root, query, budget):
         candidates.sort(key=lambda b: max(0, b["start"] - row["line"], row["line"] - b["end"]))
         for i, block in enumerate(candidates):
             target = selected if i == 0 else remaining
+            symbols = [
+                {
+                    "name": s["name"],
+                    "complete": block["start"] <= s["start"] and block["end"] >= s["end"],
+                }
+                for s in row.get("symbols", ())
+                if block["start"] <= s["line"] <= block["end"]
+            ]
             target.append(
-                {**block, "sha": digest(files[path]), "match": row["match"] if i == 0 else ""}
+                {
+                    **block,
+                    "sha": digest(files[path]),
+                    "match": row["match"] if i == 0 else "",
+                    "symbols": symbols,
+                }
             )
     sources = (selected + remaining)[:12]
     paths = {s["path"] for s in sources}

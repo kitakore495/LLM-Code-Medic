@@ -10,6 +10,7 @@ from threading import RLock
 from time import perf_counter
 
 from .retrieval import bind_edges, modules, propagate, words
+from .symbols import prioritize, reserve
 from .symptoms import FunctionSearch, functions
 from .workspace import SECRET, digest, editable
 
@@ -27,6 +28,7 @@ class Entry:
     calls: dict = field(default_factory=lambda: defaultdict(list))
     imports: set = field(default_factory=set)
     links: list = field(default_factory=list)
+    decorators: dict = field(default_factory=dict)
     direct_calls: list = field(default_factory=list)
     spans: list = field(default_factory=list)
     functions: list | None = None
@@ -61,6 +63,8 @@ def analyze(path, text, sha, namespace):
             entry.definitions[node.name.lower()].append((node.lineno, ".".join(scope)))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             owner = node.lineno
+            if node.decorator_list:
+                entry.decorators[owner] = node.decorator_list[0].lineno
             spans.append((node.lineno, node.end_lineno, ".".join(scope)))
         if isinstance(node, ast.Call):
             func = node.func
@@ -228,6 +232,7 @@ class RepositoryIndex:
         local_calls=True,
         adaptive=True,
         include_imports=False,
+        exact=False,
     ):
         if not 1 <= budget <= MAX_BUDGET:
             raise ValueError(f"字符预算须在 1 到 {MAX_BUDGET} 之间")
@@ -243,6 +248,7 @@ class RepositoryIndex:
                 self.function_index = FunctionSearch(self.entries)
             indexed = perf_counter()
             rows, anchors = self._search(error, focus, description, local_calls)
+            choices = prioritize(error, self.entries, rows, anchors) if exact else []
             if include_imports:
                 for row in rows[:FILE_LIMIT]:
                     row["imports"] = sorted(self.entries[row["path"]].imports)
@@ -253,6 +259,8 @@ class RepositoryIndex:
                 "excluded": sum(e.excluded for e in self.entries.values()),
                 "syntax_fallbacks": sum(not e.parsed for e in self.entries.values()),
             }
+        if choices:
+            stats["choices"] = choices
         blocks = allocate(files, rows, anchors, error, budget, adaptive=description and adaptive)
         stats.update(
             index_ms=round((indexed - start) * 1000, 2),
@@ -268,7 +276,7 @@ def allocate(files, rows, anchors, error, budget, *, adaptive=False):
     queue = []
     terms = set(words(error))
     for row in rows:
-        if row["score"] <= 0 or len(lines) >= FILE_LIMIT:
+        if (row["score"] <= 0 and not row.get("symbols")) or len(lines) >= FILE_LIMIT:
             break
         path = row["path"]
         content = files[path].splitlines(keepends=True)
@@ -287,6 +295,7 @@ def allocate(files, rows, anchors, error, budget, *, adaptive=False):
         for order, (kind, i, _) in enumerate(points[:6]):
             priority = row["score"] / (1 + 0.15 * order + 0.1 * kind)
             heappush(queue, (0, -priority, path, i, 0))
+    budget = reserve(rows, lines, selected, budget)
     if adaptive and queue:
         # Reserve room around the strongest locations when the budget
         # cannot accommodate five typical lines around every anchor.
@@ -308,6 +317,12 @@ def allocate(files, rows, anchors, error, budget, *, adaptive=False):
                     primary.append(item)
                     seen.add(item[2])
             queue = sorted((primary + rest)[:capacity])
+    # Continue expansion from reserved boundaries, not from inside the function.
+    for path, chosen in selected.items():
+        for i in chosen:
+            for step in (-1, 1):
+                if i + step not in chosen:
+                    heappush(queue, (1, -1, path, i + step, step))
     while queue and budget:
         distance, neg, path, i, direction = heappop(queue)
         if i in selected[path] or not 0 <= i < len(lines[path]):

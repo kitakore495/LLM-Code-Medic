@@ -1,4 +1,4 @@
-# LLM Code Medic · V7.0
+# LLM Code Medic · V7.1
 
 适用于可信 Python 项目的 VS Code 编程助手，支持 Python 行内补全、自然语言多文件修改、跨文件问答、选区解释、故障定位和补丁审查。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
@@ -191,6 +191,12 @@ python -m eval.feedback combine --folder runs/study --reviewed
 需要新代码时运行「Code Medic: 请求一次在线行内补全」。选择模型并确认片段后才会请求一次。建议以灰字显示，检查后按 Tab 接受或 Esc 取消。补全不会自动执行测试，适合小范围输入。涉及多个文件或需要回归检查时请使用「生成修改」。
 
 编译扩展后运行 node eval/inline.cjs 或 node eval/inline.cjs --tests，对 src 和 tests/unit 下的 Python 文件分别做行尾遮盖测试。保留 4、8、12 个非缩进前缀字符，隐藏同一行余下内容，允许读取周边完整行。每档单独统计可评估行数 targets、未筛选提示数 suggested、仅距离和上下文排序的完整命中数 nearestExact 与 contextExact，以及筛选后提示数 automatic 和完整命中数 automaticExact。各档可能重复采样同一行。完整命中率反映原行复现能力，无法衡量用户采纳率。
+
+## 按函数名查实现
+
+在侧栏检索 Python 函数名或限定名，如 RepositoryIndex.retrieve。命中唯一函数时优先展示定义，摘要会区分「定义完整」和「定义截断」。同名函数可通过模块名重新检索。「只留定义片段」会移除其他片段，需要查看调用方和依赖时请保留原结果。发送前请检查实际代码。
+
+运行 python -m eval.symbols 可在当前源码树上离线比较原检索与定义优先策略。脚本用 src 和 server 下的顶层函数与直接类方法生成问题，检索范围还包括 eval、tests/unit 和 examples。每个预算分别报告目标文件首位、定义行命中、单个片段覆盖完整定义、字符总量与排除数。各组使用相同文件快照，不运行目标函数。这项测试衡量已知名称下的源码覆盖，无法预测自然语言问答或补丁质量。
 
 ## 接续修改
 

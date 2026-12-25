@@ -125,9 +125,11 @@ async function openSource(s) {
 class SourceSearch {
     worker;
     serial = 0;
+    choices = [];
     constructor(ctx) { this.worker = new medicClient_1.DiagnosticWorker(ctx); }
     dispose() { this.worker.dispose(); }
     async lookup(query, signal, follow) {
+        this.choices = [];
         if (!vscode.workspace.isTrusted) {
             throw new Error("请先信任工作区");
         }
@@ -149,6 +151,9 @@ class SourceSearch {
             const result = await this.worker.query(root.uri.fsPath, "", query, budget, follow ? "follow" : "context", follow?.refs);
             if (result.status === "ERROR") {
                 throw new Error(result.reason || "检索失败");
+            }
+            if (!signal.aborted) {
+                this.choices = result.index?.choices ?? [];
             }
             return (result.sources ?? []).map(item => ({ ...item, root: root.uri.fsPath, id: "S" + (++this.serial) }));
         }
