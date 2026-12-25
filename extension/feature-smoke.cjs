@@ -9,9 +9,9 @@ exports.run=async function(){
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-feature");
     const ctx={extensionPath:__dirname,subscriptions:[]};
-    let verify=false,apply=false,decisions=0;
+    let second=false,verify=false,apply=false,decisions=0;
     const view=register(ctx,{
-        showQuickPick:async()=>"replay-feature",
+        showQuickPick:async()=>second?"replay-follow":"replay-feature",
         showWarningMessage:async(msg,opts)=>{
             assert.ok(opts.detail.includes("shipping_fee"));
             return "生成预览";
@@ -65,6 +65,14 @@ exports.run=async function(){
         assert.equal(chat.sources.length,2,chat.note);
         assert.ok(chat.sources.every(s=>s.text.includes("express=False")));
         assert.equal(chat.draft,"再把加急价格改成 18");
+        const first=text();
+        second=true;
+        await chat.receive({type:"design"});
+        assert.ok(chat.note.includes("已应用"),chat.note);
+        assert.equal(decisions,3);
+        assert.ok(text()[0].includes("return 18"));
+        assert.equal(text()[1],first[1]);
+        assert.equal(chat.follow.refs.length,1);
         await vscode.commands.executeCommand("medic-design-test.undo");
         for(const doc of items){assert.ok(await doc.save());}
         await chat.receive({type:"follow"});
@@ -73,7 +81,8 @@ exports.run=async function(){
         await chat.receive({type:"clear"});
         assert.equal(chat.follow,undefined);
         console.log("MEDIC_FOLLOW_OK: local preview remove dirty save refresh undo stale clear");
-        assert.deepEqual(text(),originals);
+        assert.deepEqual(text(),first);
+        console.log("MEDIC_TWO_ROUNDS_OK: 15 -> 18 -> undo to 15");
         console.log("MEDIC_FEATURE_OK: review decline verify discard apply undo");
     }finally{
         chat.dispose();

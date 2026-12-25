@@ -1,0 +1,10 @@
+{
+  "task": "再把加急价格从 15 改成 18，保留加急标签和普通配送规则。",
+  "checks": [
+    ["shop.fees.shipping_fee", [120, true], 18],
+    ["shop.receipt.shipping_label", [60, true], "express"]
+  ],
+  "edits": [
+    {"path": "shop/fees.py", "old": "return 15", "new": "return 18"}
+  ]
+}

@@ -294,12 +294,12 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         busy = true;
         try {
             ensureClean();
-            const choice = await dialogs.showQuickPick([provider, "replay-feature"], { title: "生成修改 · replay-feature 仅用于自带加急配送示例" });
+            const choice = await dialogs.showQuickPick([provider, "replay-feature", "replay-follow"], { title: "生成修改 · 离线示例先选 replay-feature，保存后选 replay-follow" });
             if (!choice) {
                 return "已取消生成";
             }
-            const demo = choice === "replay-feature";
-            const replay = path.join(path.dirname(ctx.extensionPath), "examples/feature/task.json");
+            const demo = choice === "replay-feature" || choice === "replay-follow";
+            const replay = path.join(path.dirname(ctx.extensionPath), "examples/feature", choice === "replay-follow" ? "follow.json" : "task.json");
             const sample = demo ? JSON.parse(await (0, promises_1.readFile)(replay, "utf8")) : undefined;
             let acceptance;
             try {
