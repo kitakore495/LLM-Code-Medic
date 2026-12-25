@@ -24,6 +24,7 @@ exports.run=async()=>{
     },{
         showQuickPick:async()=>"deepseek",
         showWarningMessage:async(_,opts)=>{assert.ok(opts.detail.includes("▏"));return approve?"发送一次":undefined;},
+        showInformationMessage:s=>assert.match(s,/10 次/),
         showErrorMessage:s=>assert.fail(s)
     },"medic-inline-test");
     const set=async text=>{
@@ -46,6 +47,17 @@ exports.run=async()=>{
         await set("def a():\n    return 42\n\ndef b():\n    retu");
         assert.equal((await suggest())[0].insertText,"rn 42");
         assert.deepEqual(await suggest(true),[]);
+        const source=new vscode.CancellationTokenSource();
+        const auto=()=>api.provider.provideInlineCompletionItems(doc,editor.selection.active,
+            {triggerKind:vscode.InlineCompletionTriggerKind.Automatic},source.token);
+        const pending=auto(),latest=auto();
+        assert.deepEqual(await pending,[]);
+        assert.equal((await latest)[0].insertText,"rn 42");
+        const interrupted=auto();
+        source.cancel();
+        assert.deepEqual(await interrupted,[]);
+        source.dispose();
+        console.log("MEDIC_INLINE_DEBOUNCE_OK");
         await commit();
         assert.ok(doc.getText().endsWith("return 42"),"local commit failed");
         console.log("MEDIC_INLINE_LOCAL_OK");
@@ -67,5 +79,12 @@ exports.run=async()=>{
         assert.ok(doc.getText().endsWith("total = 9"));
         assert.deepEqual(await suggest(),[]);
         console.log("MEDIC_INLINE_STALE_OK");
+        slow=false;
+        for(let i=0;i<9;i++){
+            await set("def cap"+i+"():\n    total = ");
+            await api.online();
+        }
+        assert.equal(requests,10);
+        console.log("MEDIC_INLINE_CAP_OK");
     }finally{ctx.subscriptions.forEach(d=>d.dispose());}
 };

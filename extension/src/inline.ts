@@ -64,16 +64,29 @@ export function registerInline(ctx:vscode.ExtensionContext,
     request:Sender=(payload,signal)=>send(ctx,payload,signal),dialogs=vscode.window,command="llm-code-medic.inline"){
     let last:{doc:vscode.TextDocument;version:number;pos:vscode.Position;text:string;until:number}|undefined;
     let active:AbortController|undefined,used=0;
+    let cancelDelay:(()=>void)|undefined;
     const cached=(d:vscode.TextDocument,p:vscode.Position)=>last?.doc===d && last.version===d.version &&
         last.pos.isEqual(p) && Date.now()<last.until ? last.text : "";
     const provider:vscode.InlineCompletionItemProvider={
         async provideInlineCompletionItems(doc,pos,context,token){
+            cancelDelay?.();
             if(context.selectedCompletionInfo || !eligible(doc,pos)){return [];}
             const version=doc.version;
             if(!cached(doc,pos) && context.triggerKind===vscode.InlineCompletionTriggerKind.Automatic){
-                await new Promise(resolve=>setTimeout(resolve,240));
+                const ready=await new Promise<boolean>(resolve=>{
+                    const timer=setTimeout(()=>finish(true),240);
+                    const finish=(ok:boolean)=>{
+                        clearTimeout(timer);
+                        cancelDelay=undefined;
+                        listener.dispose();
+                        resolve(ok);
+                    };
+                    cancelDelay=()=>finish(false);
+                    const listener=token.onCancellationRequested(cancelDelay);
+                });
+                if(!ready){return [];}
             }
-            if(token.isCancellationRequested || doc.isClosed || doc.version!==version){return [];}
+            if(token.isCancellationRequested || doc.isClosed || doc.version!==version || !eligible(doc,pos)){return [];}
             let text=cached(doc,pos);
             if(!text && vscode.workspace.getConfiguration("codeMedic").get("inlineLocal",true)){
                 const start=Math.max(0,pos.line-120),end=Math.min(doc.lineCount,pos.line+121);
@@ -98,8 +111,8 @@ export function registerInline(ctx:vscode.ExtensionContext,
         const offset=doc.offsetAt(pos);
         const prefix=doc.getText(new vscode.Range(doc.positionAt(Math.max(0,offset-1800)),pos));
         const suffix=doc.getText(new vscode.Range(pos,doc.positionAt(offset+600)));
-        if(!doc.lineAt(pos).text.trim() || sensitive.test(prefix+suffix)){
-            return dialogs.showInformationMessage("当前行为空或上下文疑似包含凭证，未发送");
+        if(!doc.lineAt(pos).text.trim() || sensitive.test(prefix+suffix) || /[\u202a-\u202e\u2066-\u2069]/.test(prefix+suffix)){
+            return dialogs.showInformationMessage("当前行为空、含方向控制字符或上下文疑似包含凭证，未发送");
         }
         const controller=new AbortController();
         active=controller;
@@ -137,6 +150,6 @@ export function registerInline(ctx:vscode.ExtensionContext,
     ctx.subscriptions.push(vscode.languages.registerInlineCompletionItemProvider({scheme:"file",language:"python"},provider),
         vscode.commands.registerCommand(command,online),
         vscode.workspace.onDidCloseTextDocument(d=>{if(last?.doc===d){last=undefined;}}),
-        {dispose(){active?.abort();last=undefined;}});
+        {dispose(){cancelDelay?.();active?.abort();last=undefined;}});
     return {provider,online};
 }
