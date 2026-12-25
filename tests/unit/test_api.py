@@ -37,3 +37,15 @@ def test_api_readonly(api):
         api.post("/diagnose", headers=headers, json={**data, "repo_root": "."}).status_code == 422
     )
     assert api.post("/repair", headers=headers, json=data).status_code == 422
+
+
+def test_description_api(api):
+    response = api.post(
+        "/diagnose",
+        headers={"X-Medic-Token": "offline"},
+        json={"variant": "symptom", "error_message": "delivery fee", "budget": 300},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["index"]["functions"] > 0 and data["code_chars"] <= 300
+    assert data["ranking"][0]["path"] == "shop/rates.py"

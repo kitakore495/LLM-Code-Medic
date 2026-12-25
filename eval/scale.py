@@ -172,9 +172,14 @@ def evaluate(name, budgets, variants, descriptions=False):
                 query = DESCRIPTIONS.get(task, query)
             for budget in budgets:
                 t = perf_counter()
-                if variant in ("focused", "rerank", "symptom"):
+                if variant in ("focused", "rerank", "symptom", "function", "expanded"):
                     rows, blocks, stats = index.retrieve(
-                        files, query, budget=budget, description=variant == "symptom"
+                        files,
+                        query,
+                        budget=budget,
+                        description=variant in ("symptom", "function", "expanded"),
+                        local_calls=variant != "function",
+                        adaptive=variant != "expanded",
                     )
                     if variant == "rerank":
                         blocks = context(files, rows, query, budget)
@@ -225,7 +230,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--variants",
         nargs="+",
-        choices=["graph", "rerank", "focused", "symptom"],
+        choices=["graph", "rerank", "focused", "symptom", "function", "expanded"],
         default=["graph", "rerank", "focused"],
     )
     parser.add_argument("--budgets", type=int, nargs="+", default=[2000, 6000, 12000])

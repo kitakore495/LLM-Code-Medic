@@ -65,7 +65,7 @@ Module._load=load;
 smoke.run().then(()=>{
     assert.equal(diffs,4);
     assert.equal(lines.filter(l=>l.includes("failure → passed")).length,4);
-    assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);
+    assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);
     assert.ok(lines.some(l=>l.includes("重建 0")));
     console.log("HEADLESS_OK",diffs,"diffs");
 }).catch(err=>{console.error(err);process.exitCode=1;});

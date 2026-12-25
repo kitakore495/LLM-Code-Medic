@@ -26,6 +26,7 @@ class Entry:
     definitions: dict = field(default_factory=lambda: defaultdict(list))
     calls: dict = field(default_factory=lambda: defaultdict(list))
     links: list = field(default_factory=list)
+    direct_calls: list = field(default_factory=list)
     spans: list = field(default_factory=list)
     functions: list | None = None
     parsed: bool = True
@@ -44,20 +45,23 @@ def analyze(path, text, sha, namespace):
     bind_edges(path, tree, namespace, "graph", lambda *args: entry.links.append(args))
 
     spans = []
-    stack = [(tree, ())]
+    stack = [(tree, (), None)]
     while stack:
-        node, scope = stack.pop()
+        node, scope, owner = stack.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             scope = (*scope, node.name)
             entry.definitions[node.name.lower()].append((node.lineno, ".".join(scope)))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            owner = node.lineno
             spans.append((node.lineno, node.end_lineno, ".".join(scope)))
         if isinstance(node, ast.Call):
             func = node.func
+            if owner and isinstance(func, ast.Name):
+                entry.direct_calls.append((owner, func.id, node.lineno))
             name = getattr(func, "id", None) or getattr(func, "attr", None)
             if name:
                 entry.calls[name.lower()].append(node.lineno)
-        stack.extend((child, scope) for child in ast.iter_child_nodes(node))
+        stack.extend((child, scope, owner) for child in ast.iter_child_nodes(node))
     entry.spans = spans
     return entry
 
@@ -126,12 +130,10 @@ class RepositoryIndex:
         self.average = sum(self.lengths.values()) / max(1, len(hashes)) or 1
         return len(dirty)
 
-    def _search(self, error, focus, description=False):
+    def _search(self, error, focus, description=False, local_calls=True):
         extra, strengths = {}, {}
         if description:
-            if self.function_index is None:
-                self.function_index = FunctionSearch(self.entries)
-            extra, strengths = self.function_index.search(error, self.entries)
+            extra, strengths = self.function_index.search(error, self.entries, local_calls)
         query = set(words(error))
         identifiers = {x.lower() for x in re.findall(r"[^\W\d]\w*", error)}
         msg = error.lower()
@@ -207,20 +209,31 @@ class RepositoryIndex:
             )
         return sorted(rows, key=lambda r: (-r["score"], r["path"])), anchors
 
-    def retrieve(self, files, error, focus="", budget=DEFAULT_BUDGET, *, description=False):
+    def retrieve(
+        self,
+        files,
+        error,
+        focus="",
+        budget=DEFAULT_BUDGET,
+        *,
+        description=False,
+        local_calls=True,
+        adaptive=True,
+    ):
         if not 1 <= budget <= MAX_BUDGET:
             raise ValueError(f"字符预算须在 1 到 {MAX_BUDGET} 之间")
         start = perf_counter()
         with self.lock:
             dirty = self._refresh(files)
-            indexed = perf_counter()
             if description and self.function_index is None:
                 for path, entry in self.entries.items():
                     if entry.functions is None:
                         entry.functions = (
                             list(functions(files[path], entry.spans)) if entry.spans else []
                         )
-            rows, anchors = self._search(error, focus, description)
+                self.function_index = FunctionSearch(self.entries)
+            indexed = perf_counter()
+            rows, anchors = self._search(error, focus, description, local_calls)
             stats = {
                 "files": len(self.entries),
                 "functions": sum(len(e.spans) for e in self.entries.values()),
@@ -228,7 +241,7 @@ class RepositoryIndex:
                 "excluded": sum(e.excluded for e in self.entries.values()),
                 "syntax_fallbacks": sum(not e.parsed for e in self.entries.values()),
             }
-        blocks = allocate(files, rows, anchors, error, budget)
+        blocks = allocate(files, rows, anchors, error, budget, adaptive=description and adaptive)
         stats.update(
             index_ms=round((indexed - start) * 1000, 2),
             search_ms=round((perf_counter() - indexed) * 1000, 2),
@@ -236,7 +249,7 @@ class RepositoryIndex:
         return rows, blocks, stats
 
 
-def allocate(files, rows, anchors, error, budget):
+def allocate(files, rows, anchors, error, budget, *, adaptive=False):
     """Seed evidence first. Grow contiguous ranges with diminishing distance priority."""
     lines = {}
     selected = defaultdict(set)
@@ -262,6 +275,27 @@ def allocate(files, rows, anchors, error, budget):
         for order, (kind, i, _) in enumerate(points[:6]):
             priority = row["score"] / (1 + 0.15 * order + 0.1 * kind)
             heappush(queue, (0, -priority, path, i, 0))
+    if adaptive and queue:
+        # Reserve room around the strongest locations when the budget
+        # cannot accommodate five typical lines around every anchor.
+        sample = sorted(len(lines[p][i]) for _, _, p, i, _ in queue)
+        width = max(20, sample[len(sample) // 2])
+        capacity = max(3, budget // (5 * width))
+        if capacity < len(queue):
+            # Reserve one location in each of the three leading files.
+            primary = []
+            rest = []
+            seen = set()
+            leading = set(list(lines)[:3])
+            for item in sorted(queue):
+                if len(lines[item[2]][item[3]]) > budget:
+                    continue
+                if item[2] in seen or item[2] not in leading:
+                    rest.append(item)
+                else:
+                    primary.append(item)
+                    seen.add(item[2])
+            queue = sorted((primary + rest)[:capacity])
     while queue and budget:
         distance, neg, path, i, direction = heappop(queue)
         if i in selected[path] or not 0 <= i < len(lines[path]):

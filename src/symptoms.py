@@ -69,9 +69,21 @@ def functions(text, spans):
 class FunctionSearch:
     def __init__(self, entries):
         self.postings = defaultdict(list)
+        self.neighbours = defaultdict(set)
         lengths = []
         for path in sorted(entries):
-            for fn in entries[path].functions:
+            entry = entries[path]
+            by_line = {fn.line: fn for fn in entry.functions}
+            for owner, callee, site in entry.direct_calls:
+                defs = entry.definitions.get(callee.lower(), [])
+                if len(defs) != 1 or defs[0][1] != callee or owner not in by_line:
+                    continue
+                target = defs[0][0]
+                if owner == target or target not in by_line:
+                    continue
+                self.neighbours[path, owner].add((target, callee, site))
+                self.neighbours[path, target].add((owner, by_line[owner].name, site))
+            for fn in entry.functions:
                 size = fn.body.total()
                 lengths.append(size)
                 for token in fn.body.keys() | fn.header:
@@ -79,7 +91,7 @@ class FunctionSearch:
         self.count = len(lengths)
         self.average = sum(lengths) / max(1, self.count) or 1
 
-    def search(self, query, entries):
+    def search(self, query, entries, local_calls=True):
         scores = Counter()
         matched = defaultdict(list)
         for token in sorted(terms(query)):
@@ -99,6 +111,22 @@ class FunctionSearch:
             label = name + " [" + ", ".join(matched[path, line, name][:6]) + "]"
             points[path].append((-strength, line, "function " + label))
             strengths[path] = max(strengths[path], strength)
+            if local_calls:
+                # Bounded one-hop expansion. Prefer neighbours matching more
+                # of the query, then source order. Do not recurse through cycles.
+                nearby = sorted(
+                    self.neighbours.get((path, line), ()),
+                    key=lambda nb: (-scores[path, nb[0], nb[1]], nb),
+                )
+                seen = set()
+                for other, other_name, site in nearby:
+                    if other in seen:
+                        continue
+                    seen.add(other)
+                    points[path].append((-0.72 * strength, other, "related " + other_name))
+                    points[path].append((-0.45 * strength, site, "possible local call"))
+                    if len(seen) == 2:
+                        break
             # Resolve only direct import neighbours. A same-name call alone
             # cannot establish that it invokes this particular implementation.
             short = name.rsplit(".", 1)[-1].lower()
