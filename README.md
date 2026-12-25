@@ -1,4 +1,4 @@
-# LLM Code Medic · V6.2 开发版
+# LLM Code Medic · V6.3 开发版
 
 面向可信 Python 项目的故障定位和补丁审查工具。输入报错时可以离线定位文件。要求修复时，先在副本运行 pytest，再生成受限编辑，用新副本验证同一批测试。最终由用户在 VS Code 中决定是否写入缓冲区。
 
@@ -35,6 +35,24 @@ node extension/headless.cjs
 
 同一扩展会话连续诊断时会重新读取磁盘快照，复用未变化文件的解析结果。新增、删除或重命名 Python 文件会重建索引。只读进程闲置两分钟后退出。单次 CLI 和单独的修复进程不共享缓存。语法错误会触发词法降级，疑似含凭证的文件会被排除。动态导入、运行时分派或同名函数可能导致误判。
 
+## 只有现象描述时
+
+在 VS Code 命令面板选择「Code Medic: 按故障描述查找代码」。例如输入 delivery fee for free orders，展开「定位依据」查看匹配词、关联位置和实际入选的源码范围。点击范围可以选中对应代码。这个命令在本机工作，适合描述与源码共享关键词的场景。对准确的符号和堆栈仍推荐默认的只读诊断。
+
+~~~powershell
+.\.venv\Scripts\python.exe -m src.main diagnose examples/checkout --variant symptom --error "delivery fee for free orders" --budget 6000
+~~~
+
+symptom 对 Python 函数和方法建立词项倒排表，结合名称命中与函数体中的词频排序，并将少量可能相关的调用位置纳入窗口。遇到预算紧张时优先保留高分位置周围的代码。静态调用关系只是线索，可能受同名、重绑定、动态分派影响。此模式也可用于 POST /diagnose 的 variant 参数。默认 focused 保持原行为。
+
+### 可选的在线检索词建议
+
+对于中文描述与英文代码，或描述和源码用词不同的场景，使用「Code Medic: 在线建议英文检索词并本地查找」。输入一行描述，选择服务商，检查将要发送的内容并确认。扩展不会自动附加当前选区、路径或文件。建议词可编辑，确认后只在本地搜索。服务商会收到输入的描述，可能计费，请勿输入凭证、私有代码或敏感数据。此操作不运行项目、不生成补丁。命令行可单独获取建议，随后手动将所需词语用于上面的 diagnose 命令。
+
+~~~powershell
+.\.venv\Scripts\python.exe -m src.main suggest --provider deepseek --send-description --error "订单满额后仍收取运费"
+~~~
+
 ## 模型
 
 按 .env.example 在引擎根目录新建 .env，使用供应商官方密钥。已有环境变量优先。旧项目使用的第三方聚合平台密钥和地址不直接复用。默认模型为 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 和 [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)，Gemini 使用[兼容端点](https://ai.google.dev/gemini-api/docs/openai)。默认标识分别为 `deepseek-flash` 和 `gemini-3.5-flash-lite`。通过 MEDIC_DEEPSEEK_MODEL、MEDIC_GEMINI_MODEL 覆盖。若沿用旧配置，请更新或移除旧模型覆盖值。Gemini 提供[免费层](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)，实际配额和计费以所用项目为准。命令行显式选择一个供应商，不自动切换。已在合成样例中测试两家真实接口。不同账号、地区与时间的可用性可能变化。
@@ -59,6 +77,7 @@ GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体�
 |模块|职责|
 |---|---|
 |src/workspace.py|快照、路径与编辑范围、唯一匹配、重叠和语法检查|
+|src/symptoms.py、src/suggest.py|函数级检索、调用位置扩展与独立的在线检索词建议|
 |src/index.py|内容摘要、倒排索引、符号行号和跨文件预算分配|
 |src/retrieval.py|标识符检索、显式导入绑定、图传播和多窗口片段|
 |src/engine.py|诊断与修复分流、反馈上限、累计 Diff 与状态|
@@ -87,3 +106,24 @@ GET /health 无需鉴权。POST /diagnose 需要 X-Medic-Token，JSON 请求体�
 运行 python -m eval.scale 可在已安装的固定版本 FastAPI、HTTPX 和 pytest 源码上离线测量定位质量。输出为逐行 JSON。graph 是旧流程，rerank 只替换文件排序并保留旧窗口，focused 同时启用新窗口。rerank 额外计算并丢弃了一次新窗口，耗时不适合横向比较。
 
 file_top3 表示全部目标文件排进前三，complete 要求所有标注行都入选，surround 还要求每行上下各两行也在同一片段内。任务包含明确符号和部分行号，只衡量已知位置的导航能力。请分开报告定位指标与补丁验证结果。
+
+### 复现描述检索评测
+
+激活虚拟环境后执行。下面的命令在本机读取已安装依赖，不调用模型。请使用空的结果目录。Windows Terminal 中使用 PowerShell 运行。
+
+~~~powershell
+New-Item -ItemType Directory runs/search
+python -m eval.scale --descriptions --variants focused function expanded symptom | Set-Content -Encoding ascii runs/search/description.jsonl
+python -m eval.scale --paraphrases --variants focused symptom | Set-Content -Encoding ascii runs/search/paraphrase.jsonl
+python -m eval.summary runs/search/description.jsonl runs/search/paraphrase.jsonl
+~~~
+
+在原有三个包上增加 Starlette。选项 --descriptions 使用接近源码用词的描述，--paraphrases 对相同的目标位置换用较间接的说法。function 使用函数级排序及导入邻居，expanded 叠加同文件直接调用，symptom 再根据预算控制锚点数量。前两种为评测专用。不同预算共享任务，汇总时按组比较。每条记录都含源码摘要和查询。汇总器拒绝重复、越界和组间不一致的样本。
+
+以下第一行将 16 条固定的改写描述一次发给指定供应商，可能产生费用。第二行仅使用已保存的检索词离线评估，不运行生成代码。已有词表可跳过第一行。批量结果不能代表编辑器逐条提问的效果。
+
+~~~powershell
+python -m eval.expand runs/search/terms.json --provider gemini --allow-api
+python -m eval.expand runs/search/terms.json | Set-Content -Encoding ascii runs/search/replay.jsonl
+python -m eval.summary runs/search/paraphrase.jsonl runs/search/replay.jsonl
+~~~
