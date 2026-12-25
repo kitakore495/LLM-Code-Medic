@@ -90,6 +90,7 @@ class Chat {
     ctx;
     send;
     confirm;
+    design;
     view;
     provider = "deepseek";
     history = [];
@@ -97,6 +98,8 @@ class Chat {
     sources = [];
     citations = new Map();
     searching = false;
+    editing = false;
+    checks = "";
     keywords = "";
     selection = "";
     draft = "";
@@ -104,10 +107,11 @@ class Chat {
     note = "";
     active;
     ready = false;
-    constructor(ctx, send = exports.stream, confirm = async (provider, detail) => await vscode.window.showWarningMessage("发送至 " + provider + "？可能产生费用，请检查下列对话和代码。", { modal: true, detail }, "发送") === "发送") {
+    constructor(ctx, send = exports.stream, confirm = async (provider, detail) => await vscode.window.showWarningMessage("发送至 " + provider + "？可能产生费用，请检查下列对话和代码。", { modal: true, detail }, "发送") === "发送", design) {
         this.ctx = ctx;
         this.send = send;
         this.confirm = confirm;
+        this.design = design;
         this.search = new sources_1.SourceSearch(ctx);
     }
     render() {
@@ -117,7 +121,7 @@ class Chat {
         void this.view?.webview.postMessage({ type: "state", provider: this.provider,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),
             sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
-            selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, busy: !!this.active });
+            selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, checks: this.checks, editing: this.editing, busy: !!this.active || this.editing });
     }
     cancel() {
         const old = this.active;
@@ -128,6 +132,7 @@ class Chat {
     }
     reset() {
         this.cancel();
+        this.checks = "";
         this.history = [];
         this.citations.clear();
         this.sources = [];
@@ -152,7 +157,7 @@ class Chat {
         web.html = html(nonce, web.cspSource, asset("chat.css"), asset("chat.js"));
     }
     async attach(editor = vscode.window.activeTextEditor, explain = false) {
-        if (this.active) {
+        if (this.active || this.editing) {
             return;
         }
         this.selection = "";
@@ -224,6 +229,9 @@ class Chat {
             this.render();
             return;
         }
+        if (this.editing) {
+            return;
+        }
         if (m.type === "clear") {
             this.reset();
             this.render();
@@ -235,7 +243,32 @@ class Chat {
             this.render();
             return;
         }
-        if (this.active) {
+        if (this.active || this.editing) {
+            return;
+        }
+        if (m.type === "checks" && typeof m.text === "string") {
+            this.checks = m.text.slice(0, 3000);
+            return;
+        }
+        if (m.type === "design" && this.design) {
+            if (!this.draft.trim() || !this.sources.length || this.selection) {
+                this.note = "请输入需求并检索仓库。生成修改仅使用仓库片段，请移除手动选区。";
+                this.render();
+                return;
+            }
+            this.editing = true;
+            this.note = "正在准备修改预览";
+            this.render();
+            try {
+                this.note = await this.design(this.draft.trim(), this.sources.slice(), this.provider, this.checks);
+            }
+            catch (error) {
+                this.note = error instanceof Error ? error.message : "修改停止";
+            }
+            finally {
+                this.editing = false;
+                this.render();
+            }
             return;
         }
         if (m.type === "keywords" && typeof m.text === "string") {
@@ -389,8 +422,8 @@ class Chat {
     }
 }
 exports.Chat = Chat;
-function registerChat(ctx) {
-    const chat = new Chat(ctx);
+function registerChat(ctx, design) {
+    const chat = new Chat(ctx, undefined, undefined, design);
     ctx.subscriptions.push(chat, vscode.window.registerWebviewViewProvider("medic.chat", chat), vscode.commands.registerTextEditorCommand("llm-code-medic.explain", editor => {
         void chat.attach(editor, true);
         void vscode.commands.executeCommand("medic.chat.focus");
@@ -406,9 +439,11 @@ function html(nonce, source, css, js) {
         '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>' +
         '<input id="keywords" maxlength="300" aria-label="本地检索词" placeholder="本地检索词（可选，如 delivery_fee）">' +
         '<textarea id="draft" aria-label="问题" rows="4" maxlength="3000" placeholder="询问代码或描述问题…"></textarea>' +
-        '<div class="actions"><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>' +
+        '<details id="contract"><summary>修改验收 · 可选，仅本机</summary><small>每项为 [模块.函数, 参数数组, 预期值]。旧代码需至少一项不通过。</small>' +
+        '<textarea id="checks" rows="3" maxlength="3000" aria-label="验收样例" placeholder=\'[[&quot;shop.fees.shipping_fee&quot;,[120,true],15]]\'></textarea></details>' +
+        '<div class="actions"><button id="design">生成修改</button><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>' +
         '<button id="stop" hidden>停止</button><button id="ask">发送 ↵</button></div>' +
-        '<small>只读 · 发送前确认 · Shift + Enter 换行</small></footer>' +
+        '<small>Enter 只读提问 · 生成修改需单独审查</small></footer>' +
         '<script nonce="' + nonce + '" src="' + js + '"></script></body></html>';
 }
 //# sourceMappingURL=chat.js.map

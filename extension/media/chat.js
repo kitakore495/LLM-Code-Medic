@@ -78,15 +78,18 @@ window.addEventListener("message",({data:s})=>{
     el("code").textContent=s.selection;
     if(el("keywords").value!==s.keywords){el("keywords").value=s.keywords;}
     if(draft.value!==s.draft){draft.value=s.draft;}
-    for(const id of ["keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
+    if(el("checks").value!==s.checks){el("checks").value=s.checks;}
+    el("clear").disabled=s.editing;
+    for(const id of ["design","checks","keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
     for(const button of document.querySelectorAll("section button,article button")){button.disabled=s.busy;}
-    el("stop").hidden=!s.busy;
+    el("stop").hidden=!s.busy||s.editing;
     el("ask").hidden=s.busy;
     refresh();
     thread.scrollTop=thread.scrollHeight;
 });
-for(const id of ["attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
+for(const id of ["design","attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
 el("provider").onchange=e=>send("provider",{value:e.target.value});
+el("checks").oninput=e=>send("checks",{text:e.target.value});
 el("keywords").oninput=e=>send("keywords",{text:e.target.value});
 el("keywords").onkeydown=e=>{
     if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){e.preventDefault();el("lookup").click();}

@@ -14,7 +14,7 @@ def snapshot_id(files):
     return sha256(repr(sorted(files.items())).encode()).hexdigest()
 
 
-def run_tests(files, timeout=30):
+def run_tests(files, timeout=30, *, test_file=None):
     with tempfile.TemporaryDirectory(prefix="medic-") as tmp:
         base = Path(tmp)
         root = base / "repo"
@@ -44,7 +44,16 @@ def run_tests(files, timeout=30):
         with (base / "trace").open("w+b") as log:
             try:
                 proc = subprocess.run(
-                    [sys.executable, "-m", "pytest", "-q", "--tb=short", "--junitxml", str(report)],
+                    [
+                        sys.executable,
+                        "-m",
+                        "pytest",
+                        "-q",
+                        "--tb=short",
+                        "--junitxml",
+                        str(report),
+                        *([test_file] if test_file else []),
+                    ],
                     check=False,
                     cwd=root,
                     env=env,

@@ -1,1 +1,1 @@
-{"version":3,"file":"extension.js","sourceRoot":"","sources":["../src/extension.ts"],"names":[],"mappings":";;AAIA,4BAGC;AAND,iCAAoC;AACpC,wCAAwC;AAExC,SAAgB,QAAQ,CAAC,OAAgC;IACrD,IAAA,cAAQ,EAAC,OAAO,CAAC,CAAC;IAClB,IAAA,mBAAY,EAAC,OAAO,CAAC,CAAC;AAC1B,CAAC"}
+{"version":3,"file":"extension.js","sourceRoot":"","sources":["../src/extension.ts"],"names":[],"mappings":";;AAIA,4BAGC;AAND,iCAAoC;AACpC,wCAAwC;AAExC,SAAgB,QAAQ,CAAC,OAAgC;IACrD,MAAM,UAAU,GAAC,IAAA,cAAQ,EAAC,OAAO,CAAC,CAAC;IACnC,IAAA,mBAAY,EAAC,OAAO,EAAC,UAAU,CAAC,MAAM,CAAC,CAAC;AAC5C,CAAC"}

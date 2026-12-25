@@ -46,7 +46,7 @@ function runtime(ctx) {
 function run(ctx, args, error, onStage) {
     const { engine, python } = runtime(ctx);
     return new Promise((resolve, reject) => {
-        const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", "src.main", ...args, "--stdin"], {
+        const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", ["propose", "verify"].includes(args[0]) ? "src.edit" : "src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage ? 330000 : 150000
         });
         let output = "", log = "";

@@ -4,6 +4,7 @@ import {randomBytes} from "node:crypto";
 import {Citation, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, reachable, references} from "./sources";
 import {runtime} from "./medicClient";
 
+type Designer=(task:string,sources:Source[],provider:string,checks:string)=>Promise<string>;
 type Turn = { role: "assistant" | "user"; content: string };
 type Request = { provider: string; messages: Turn[] };
 type Transport = (ctx:vscode.ExtensionContext, req:Request, signal:AbortSignal,
@@ -50,6 +51,8 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     private sources:Source[]=[];
     private citations=new Map<Turn,Citation[]>();
     private searching=false;
+    private editing=false;
+    private checks="";
     private keywords="";
     private selection="";
     private draft="";
@@ -61,14 +64,14 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     constructor(private ctx:vscode.ExtensionContext, private send:Transport=stream,
         private confirm=async(provider:string,detail:string)=>
             await vscode.window.showWarningMessage("发送至 "+provider+"？可能产生费用，请检查下列对话和代码。",
-                {modal:true,detail},"发送")==="发送"){this.search=new SourceSearch(ctx);}
+                {modal:true,detail},"发送")==="发送",private design?:Designer){this.search=new SourceSearch(ctx);}
 
     private render(){
         if(!this.ready){return;}
         void this.view?.webview.postMessage({type:"state",provider:this.provider,
             history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
             sources:this.sources.map(s=>({...describe(s),text:s.text,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
-            selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,busy:!!this.active});
+            selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,checks:this.checks,editing:this.editing,busy:!!this.active||this.editing});
     }
 
     private cancel(){
@@ -81,6 +84,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
 
     private reset(){
         this.cancel();
+        this.checks="";
         this.history=[];
         this.citations.clear();this.sources=[];this.keywords="";
         this.selection="";
@@ -103,7 +107,7 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     }
 
     async attach(editor=vscode.window.activeTextEditor,explain=false){
-        if(this.active){return;}
+        if(this.active||this.editing){return;}
         this.selection="";
         if(!vscode.workspace.isTrusted || !editor || editor.selection.isEmpty ||
             editor.document.uri.scheme!=="file" || !vscode.workspace.getWorkspaceFolder(editor.document.uri)){
@@ -146,11 +150,25 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     async receive(m:any){
         if(!m || typeof m.type!=="string"){return;}
         if(m.type==="ready"){this.ready=true;this.render();return;}
+        if(this.editing){return;}
         if(m.type==="clear"){this.reset();this.render();return;}
         if(m.type==="stop" && this.active){
             this.cancel();this.note="已停止，未完成的回答不会用于追问";this.render();return;
         }
-        if(this.active){return;}
+        if(this.active||this.editing){return;}
+        if(m.type==="checks" && typeof m.text==="string"){this.checks=m.text.slice(0,3000);return;}
+        if(m.type==="design" && this.design){
+            if(!this.draft.trim() || !this.sources.length || this.selection){
+                this.note="请输入需求并检索仓库。生成修改仅使用仓库片段，请移除手动选区。";
+                this.render();return;
+            }
+            this.editing=true;this.note="正在准备修改预览";this.render();
+            try{
+                this.note=await this.design(this.draft.trim(),this.sources.slice(),this.provider,this.checks);
+            }catch(error){this.note=error instanceof Error?error.message:"修改停止";}
+            finally{this.editing=false;this.render();}
+            return;
+        }
         if(m.type==="keywords" && typeof m.text==="string"){this.keywords=m.text.slice(0,300);return;}
         if(m.type==="lookup" && typeof m.text==="string" && m.text.length<=3000){
             return this.retrieve(m.text);
@@ -229,8 +247,8 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
     }
 }
 
-export function registerChat(ctx:vscode.ExtensionContext){
-    const chat=new Chat(ctx);
+export function registerChat(ctx:vscode.ExtensionContext,design:Designer){
+    const chat=new Chat(ctx,undefined,undefined,design);
     ctx.subscriptions.push(chat,vscode.window.registerWebviewViewProvider("medic.chat",chat),
         vscode.commands.registerTextEditorCommand("llm-code-medic.explain",editor=>{
             void chat.attach(editor,true);
@@ -248,8 +266,10 @@ function html(nonce:string,source:string,css:string,js:string){
         '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>'+
         '<input id="keywords" maxlength="300" aria-label="本地检索词" placeholder="本地检索词（可选，如 delivery_fee）">'+
         '<textarea id="draft" aria-label="问题" rows="4" maxlength="3000" placeholder="询问代码或描述问题…"></textarea>'+
-        '<div class="actions"><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>'+
+        '<details id="contract"><summary>修改验收 · 可选，仅本机</summary><small>每项为 [模块.函数, 参数数组, 预期值]。旧代码需至少一项不通过。</small>'+
+        '<textarea id="checks" rows="3" maxlength="3000" aria-label="验收样例" placeholder=\'[[&quot;shop.fees.shipping_fee&quot;,[120,true],15]]\'></textarea></details>'+
+        '<div class="actions"><button id="design">生成修改</button><button id="lookup">检索仓库</button><button id="attach">＋ 选区</button><button id="remove" hidden>移除</button>'+
         '<button id="stop" hidden>停止</button><button id="ask">发送 ↵</button></div>'+
-        '<small>只读 · 发送前确认 · Shift + Enter 换行</small></footer>'+
+        '<small>Enter 只读提问 · 生成修改需单独审查</small></footer>'+
         '<script nonce="'+nonce+'" src="'+js+'"></script></body></html>';
 }

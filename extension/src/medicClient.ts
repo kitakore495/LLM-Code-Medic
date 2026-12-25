@@ -11,6 +11,8 @@ export interface Excerpt {
 }
 export interface Result {
     sources?:Excerpt[];
+    edits?:{path:string;old:string;new:string}[];
+    acceptance?:{before:Record<string,string>;after:Record<string,string>};
     status: string; snapshot?:string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
     index?: {files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
@@ -30,7 +32,7 @@ export function runtime(ctx:vscode.ExtensionContext) {
 export function run(ctx: vscode.ExtensionContext, args: string[], error: string, onStage?:(stage:string,round:number)=>void): Promise<Result> {
     const {engine,python}=runtime(ctx);
     return new Promise((resolve, reject) => {
-        const proc = spawn(python, ["-X","utf8","-m","src.main", ...args, "--stdin"], {
+        const proc = spawn(python, ["-X","utf8","-m",["propose","verify"].includes(args[0])?"src.edit":"src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage?330000:150000
         });
         let output = "", log = "";

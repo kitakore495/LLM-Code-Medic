@@ -1,0 +1,33 @@
+{
+  "task": "给 shipping_fee 和 shipping_label 增加可选参数 express=False。加急时运费固定 15，标签为 express。原有普通配送行为保持不变。",
+  "checks": [
+    [
+      "shop.fees.shipping_fee",
+      [
+        120,
+        true
+      ],
+      15
+    ],
+    [
+      "shop.receipt.shipping_label",
+      [
+        60,
+        true
+      ],
+      "express"
+    ]
+  ],
+  "edits": [
+    {
+      "path": "shop/fees.py",
+      "old": "def shipping_fee(amount):",
+      "new": "def shipping_fee(amount, express=False):\n    if express:\n        return 15"
+    },
+    {
+      "path": "shop/receipt.py",
+      "old": "def shipping_label(amount):",
+      "new": "def shipping_label(amount, express=False):\n    if express:\n        return \"express\""
+    }
+  ]
+}

@@ -44,7 +44,7 @@ function branch(title, icon, detail = "", children = []) {
     return { item, children };
 }
 const labels = {
-    LOCATED: "已完成定位", VERIFIED: "验证通过，待审查", REJECTED: "候选未通过",
+    REGRESSION_PASSED: "仅回归通过，需求未验收", PROPOSED: "等待审查", LOCATED: "已完成定位", VERIFIED: "验证通过，待审查", REJECTED: "候选未通过",
     UNVERIFIED: "缺少验证证据", NEEDS_INPUT: "需要补充信息", ERROR: "执行失败"
 };
 class EvidenceView {
@@ -105,6 +105,11 @@ class EvidenceView {
         }
         if (files.length) {
             rows.push(branch("定位依据", "references", String(files.length), files));
+        }
+        if (result.acceptance) {
+            const { before, after } = result.acceptance;
+            const checks = Object.keys(before).sort().map((key, i) => branch("样例 " + (i + 1), after[key] === "passed" ? "pass" : "error", before[key] + " → " + (after[key] ?? "缺失")));
+            rows.push(branch("需求验收", "checklist", String(checks.length), checks));
         }
         for (const a of result.attempts ?? []) {
             const tests = [];

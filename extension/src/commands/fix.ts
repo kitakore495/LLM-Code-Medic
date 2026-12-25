@@ -3,7 +3,8 @@ import {createHash,randomUUID} from "node:crypto";
 import {realpath, readFile} from "node:fs/promises";
 import * as path from "node:path";
 import {EvidenceView} from "../evidence";
-import {run, Change, Check, DiagnosticWorker} from "../medicClient";
+import {checkSource,Source,describe} from "../sources";
+import {run, Change, Check, DiagnosticWorker,Result} from "../medicClient";
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const full = (doc: vscode.TextDocument) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
@@ -151,8 +152,13 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         }
         if(result.reason || id!=="llm-code-medic"){output.show(true);}
         if(result.status!=="VERIFIED" || !result.changes?.length) {return;}
+        const items=await preview(root,result.changes);
+        await applyReviewed(folder,items,result,"请检查所有 Diff");
+    }
+
+    async function preview(root:string,changes:Change[]){
         const items:Item[]=[];
-        for(const change of result.changes) {
+        for(const change of changes) {
             const file=path.resolve(root,change.path);
             const rel=path.relative(await realpath(root),await realpath(file));
             if(rel.startsWith("..") || path.isAbsolute(rel)) {throw new Error("路径超出工作区");}
@@ -165,7 +171,12 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             for(const warning of change.warnings){output.appendLine(change.path+"  "+warning);}
             await vscode.commands.executeCommand("vscode.diff",doc.uri,preview,"Code Medic · "+change.path,{preview:false});
         }
-        const confirm=await dialogs.showInformationMessage("请检查所有 Diff，确认后写入 "+items.length+" 个文件","应用全部","放弃");
+        return items;
+    }
+
+    async function applyReviewed(folder:vscode.WorkspaceFolder,items:Item[],result:Result,notice:string){
+        const root=folder.uri.fsPath;
+        const confirm=await dialogs.showInformationMessage(notice+"，确认后写入 "+items.length+" 个文件","应用全部","放弃");
         if(confirm==="应用全部") {
             const current=await run(ctx,["snapshot",root],"");
             if(!result.baseline?.snapshot || result.baseline.snapshot!==current.snapshot){
@@ -178,7 +189,67 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 if(hash(await readFile(item.doc.uri.fsPath,"utf8"))!==item.change.before) {throw new Error("磁盘内容已改变，停止应用");}
             }
             await apply(items);
-        }else{view.mark("已放弃，未写入");}
+            return true;
+        }
+        view.mark("已放弃，未写入");
+        return false;
+    }
+
+    async function design(task:string,sources:Source[],provider:string,checks:string):Promise<string>{
+        if(busy){throw new Error("已有诊断或修改正在进行");}
+        if(!sources.length || !vscode.workspace.isTrusted){throw new Error("请先在受信工作区检索仓库");}
+        const root=sources[0].root;
+        const folder=vscode.workspace.workspaceFolders?.find(f=>f.uri.fsPath===root);
+        if(!folder || sources.some(s=>s.root!==root)){throw new Error("请重新选择工作区");}
+        const ensureClean=()=>{
+            if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)===folder)){
+                throw new Error("请先保存工作区修改");
+            }
+        };
+        busy=true;
+        try{
+            ensureClean();
+            const choice=await dialogs.showQuickPick([provider,"replay-feature"],{title:"生成修改 · replay-feature 仅用于自带加急配送示例"});
+            if(!choice){return "已取消生成";}
+            const demo=choice==="replay-feature";
+            const replay=path.join(path.dirname(ctx.extensionPath),"examples/feature/task.json");
+            const sample=demo?JSON.parse(await readFile(replay,"utf8")):undefined;
+            let acceptance;
+            try{acceptance=demo?sample.checks:JSON.parse(checks.trim()||"[]");}
+            catch{throw new Error("验收样例不是有效 JSON 数组");}
+            if(!Array.isArray(acceptance)){throw new Error("验收样例需要 JSON 数组");}
+            const refs=sources.map(({path,start,end,sha})=>({path,start,end,sha}));
+            const request={task:demo?sample.task:task,sources:refs,checks:acceptance};
+            const detail=[request.task,...sources.map(s=>describe(s).label+"\n"+s.text)].join("\n\n");
+            const title=demo?"离线回放固定的加急配送需求和样例，覆盖本次输入。": "向 "+provider+" 发送以下需求和源码以生成补丁，可能计费。验收样例仅在本机使用。";
+            if(await dialogs.showWarningMessage(title,{modal:true,detail},"生成预览")!=="生成预览"){return "已取消，未生成修改";}
+            await Promise.all(sources.map(checkSource));
+            view.state("正在生成修改");
+            const args=demo?["--replay",replay]:["--provider",provider];
+            const proposal=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在生成修改"},
+                ()=>run(ctx,["propose",root,...args],JSON.stringify(request)));
+            view.show(root,proposal);
+            if(proposal.status!=="PROPOSED" || !proposal.changes?.length || !proposal.edits){return proposal.reason||"没有可用修改";}
+            const items=await preview(root,proposal.changes);
+            const consent=await dialogs.showInformationMessage("请先审查全部 Diff。验证将在临时副本以本机权限运行补丁和测试。验收样例 "+acceptance.length+" 条。","运行验证","放弃");
+            if(consent!=="运行验证"){view.mark("已放弃，未执行候选");return "已放弃，未执行候选";}
+            ensureClean();
+            const verified=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在验证回归与需求样例"},
+                ()=>run(ctx,["verify",root,"--trusted"],JSON.stringify({...request,snapshot:proposal.snapshot,edits:proposal.edits})));
+            view.show(root,verified);
+            if(verified.status!=="VERIFIED" && verified.status!=="REGRESSION_PASSED"){
+                return verified.reason||"修改没有通过验证";
+            }
+            if(verified.changes?.length!==items.length || items.some(i=>!verified.changes?.some(c=>c.path===i.change.path && c.after===i.change.after))){
+                throw new Error("验证内容与预览不一致，已停止");
+            }
+            const notice=verified.status==="VERIFIED"?"原测试与 "+acceptance.length+" 条验收样例通过":"仅原测试通过，未验证新需求";
+            const applied=await applyReviewed(folder,items,verified,notice);
+            return applied?notice+"，已应用到编辑器，可撤销":notice+"，未写入";
+        }catch(e){
+            view.mark("操作已停止");
+            throw e;
+        }finally{busy=false;}
     }
     for(const action of ["fix","diagnose","symptom","suggest","undo"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
@@ -189,5 +260,5 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             finally {busy=false;}
         }));
     }
-    return view;
+    return Object.assign(view,{design});
 }
