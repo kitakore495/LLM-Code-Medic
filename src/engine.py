@@ -234,6 +234,7 @@ def repair(
     approve=None,
     token_budget=0,
     fit_context=False,
+    usage_history=None,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -321,6 +322,8 @@ def repair(
                     packed=attempt.get("packed"),
                     can_shrink=number == 1 and info["code_chars"] > 1,
                 )
+                if usage_history is not None:
+                    quote["forecast"] = usage_history.forecast(provider, quote)
                 attempt["estimate"] = quote
                 if fit_context and quote["can_fit"]:
                     decision = "fit"
@@ -373,6 +376,8 @@ def repair(
                 return stop("ERROR", str(exc))
             finally:
                 result["meter"] = meter(result["attempts"], token_budget)
+                if usage_history is not None:
+                    attempt["history_status"] = usage_history.record(provider, quote, attempt)
         else:
             answer = answers[number - 1]
         if not isinstance(answer, dict) or not answer.get("edits"):

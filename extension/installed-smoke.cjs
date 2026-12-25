@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.8.0");
+    assert.equal(extension?.packageJSON.version,"7.9.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {usageLabel}=require(path.join(location,"evidence"));
@@ -13,7 +13,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.8","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.9","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -28,12 +28,17 @@ exports.run=async()=>{
     try{
         const checkout=path.join(root,"..","budget-sample");
         require("node:fs").cpSync(path.resolve(__dirname,"../examples/checkout"),checkout,{recursive:true,errorOnExist:true,force:false});
-        const budgetResult=await run(client,["repair",checkout,"--provider","gemini","--trusted","--confirm-tokens","--focus","shop/rates.py"],
+        const budgetResult=await run(client,["repair",checkout,"--provider","gemini","--trusted","--usage-history","--confirm-tokens","--focus","shop/rates.py"],
             "threshold",undefined,async q=>{
                 console.log("MEDIC_BUDGET_QUOTE",JSON.stringify(q));
                 return "cancel";
             });
         assert.equal(budgetResult.status,"CANCELLED");
+        assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.clearUsage"));
+        const {forecastLabel}=require(path.join(location,"medicClient"));
+        assert.ok(budgetResult.attempts[0].estimate.forecast);
+        assert.match(forecastLabel({count:5,minimum:5,smallest:60,largest:500,output:123,total:423}),/总量参考 423/);
+        console.log("MEDIC_FORECAST_OK");
         assert.ok(budgetResult.attempts[0].estimate.input>0);
         const limit=budgetResult.attempts[0].estimate.reserved-120;
         const packed=await run(client,["repair",checkout,"--provider","gemini","--trusted","--confirm-tokens",

@@ -182,6 +182,18 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         if (!vscode.workspace.isTrusted) {
             throw new Error("需要受信的工作区");
         }
+        if (action === "clearUsage") {
+            const yes = await dialogs.showWarningMessage("清空本机所有项目的修复用量历史？", { modal: true, detail: "仅清空预测统计，不影响代码、设置和运行报告。" }, "清空历史");
+            if (yes !== "清空历史") {
+                return;
+            }
+            const cleared = await (0, medicClient_1.run)(ctx, ["clear-usage"], "");
+            if (cleared.status !== "CLEARED") {
+                throw new Error(cleared.reason ?? "无法清空用量历史");
+            }
+            void dialogs.showInformationMessage("已清空本地修复用量历史");
+            return;
+        }
         if (action === "undo") {
             if (!undo.length) {
                 throw new Error("本次会话没有可撤销的补丁");
@@ -303,6 +315,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 args.push("--replay", path.join((0, setup_1.runtime)(ctx).engine, "examples/checkout", combine ? "combine.json" : rounds === 2 ? "retry.json" : "replay.json"));
             }
             else {
+                if (config.get("usageHistory", true)) {
+                    args.push("--usage-history");
+                }
                 args.push("--provider", provider, "--confirm-tokens", "--token-budget", String(config.get("tokenBudget", 0)));
             }
         }
@@ -320,6 +335,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const parts = q.parts;
             const available = q.remaining == null ? "未设置任务上限" : "任务剩余 " + q.remaining;
             const detail = [
+                (0, medicClient_1.forecastLabel)(q.forecast),
                 "约 " + q.input + " 输入 Token · 余量 " + q.margin + " · 输出上限 " + q.output_limit + " · 本轮预留 " + q.reserved,
                 "代码与位置 " + parts.files + " · 故障 " + parts.failure + " · 系统 " + parts.system + " · 反馈 " + (parts.feedback ?? 0),
                 available + (q.round > 1 ? " · 上轮实际 " + (q.spent ?? "未知") : ""),
@@ -354,6 +370,15 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         for (const a of result.attempts ?? []) {
             const model = a.served || a.model || a.estimate?.model || a.provider;
+            if (a.estimate?.forecast) {
+                output.appendLine((0, medicClient_1.forecastLabel)(a.estimate.forecast));
+            }
+            if (a.history_status === "unavailable") {
+                output.appendLine("本轮用量历史写入失败");
+            }
+            if (a.history_status === "different_model") {
+                output.appendLine("实际模型与请求不同，本轮未纳入历史");
+            }
             if (a.estimate?.packed) {
                 output.appendLine("按预算选取 · 预留 " + a.estimate.packed.before + " → " + a.estimate.reserved + " · 保留 " + a.estimate.blocks + " 个片段");
             }
@@ -523,7 +548,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             busy = false;
         }
     }
-    for (const action of ["fix", "diagnose", "symptom", "suggest", "undo", "challenge", "reduce"]) {
+    for (const action of ["fix", "diagnose", "symptom", "suggest", "undo", "challenge", "reduce", "clearUsage"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id + "." + action, async (uri) => {
             if (busy) {
                 return;

@@ -10,8 +10,9 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.engine import diagnose, repair
+from src.forecast import History
 
-app = FastAPI(title="LLM Code Medic", version="7.8.0")
+app = FastAPI(title="LLM Code Medic", version="7.9.0")
 busy = threading.Lock()
 
 
@@ -83,6 +84,7 @@ def fix(query: Request, x_medic_token: str = Header("")):
         focus=query.focus,
         attempts=query.attempts,
         token_budget=query.token_budget,
+        usage_history=History() if os.getenv("MEDIC_USAGE_HISTORY") == "1" else None,
         fit_context=query.fit_context,
         repeat=query.repeat,
         combine=query.combine,

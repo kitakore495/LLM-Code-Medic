@@ -96,6 +96,7 @@ smoke.run().then(async()=>{
         showWarningMessage:async(msg,options,...actions)=>{
             if(!options.detail){return "继续";}
             assert.match(options.detail,/输入 Token/);
+            assert.match(options.detail,/相似记录|本轮总量参考|历史不可用/);
             assert.ok(actions.includes("缩减后重估"));
             return ++previews===1?"缩减后重估":undefined;
         },

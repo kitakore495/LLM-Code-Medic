@@ -15,7 +15,15 @@ export interface Excerpt {
     calls?:{path:string;line:number;at:number}[];
     path:string; start:number; end:number; sha:string; text:string; match:string; imports:string[];
 }
+export type Forecast={unavailable:true}|{unavailable?:false;count:number;minimum:number;smallest?:number;largest?:number;output?:number;low?:number;high?:number;total?:number};
+export function forecastLabel(f?:Forecast):string {
+    if(!f){return "";}
+    if(f.unavailable){return "本地历史不可用，无法预测输出";}
+    if(f.output==null){return "相似记录 "+f.count+"/"+f.minimum+" · 暂无法预测输出";}
+    return "本轮总量参考 "+f.total+" Token · 输出中位数 "+f.output+" · 历史最少 "+f.smallest+"、最多 "+f.largest+"（"+f.count+" 条，实际可超出）";
+}
 export interface Quote {
+    forecast?:Forecast;
     model:string; margin:number; input:number; output_limit:number; reserved:number; round:number; rounds:number;
     can_fit:boolean; blocks:number; packed?:{paths:string[];before:number;from_blocks:number;from_chars:number};
     remaining:number|null; spent:number|null; over:boolean; can_shrink:boolean;
@@ -37,7 +45,7 @@ export interface Result {
     index?: {choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
         round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
-        estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
+        history_status?:string; estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
     }[];
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];
     evidence?: {path: string; start: number; end: number}[];

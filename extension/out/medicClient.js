@@ -1,11 +1,24 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiagnosticWorker = exports.runtime = void 0;
+exports.forecastLabel = forecastLabel;
 exports.run = run;
 const node_child_process_1 = require("node:child_process");
 const setup_1 = require("./setup");
 var setup_2 = require("./setup");
 Object.defineProperty(exports, "runtime", { enumerable: true, get: function () { return setup_2.runtime; } });
+function forecastLabel(f) {
+    if (!f) {
+        return "";
+    }
+    if (f.unavailable) {
+        return "本地历史不可用，无法预测输出";
+    }
+    if (f.output == null) {
+        return "相似记录 " + f.count + "/" + f.minimum + " · 暂无法预测输出";
+    }
+    return "本轮总量参考 " + f.total + " Token · 输出中位数 " + f.output + " · 历史最少 " + f.smallest + "、最多 " + f.largest + "（" + f.count + " 条，实际可超出）";
+}
 function run(ctx, args, error, onStage, approve) {
     const { engine, python } = (0, setup_1.runtime)(ctx);
     return new Promise((resolve, reject) => {

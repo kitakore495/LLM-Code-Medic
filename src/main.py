@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from .engine import diagnose, repair
+from .forecast import History
 from .suggest import suggest
 from .verify import snapshot_id
 from .workspace import snapshot
@@ -15,7 +16,9 @@ from .workspace import snapshot
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["diagnose", "repair", "suggest", "snapshot"])
+    parser.add_argument(
+        "action", choices=["diagnose", "repair", "suggest", "snapshot", "clear-usage"]
+    )
     parser.add_argument("root", type=Path, nargs="?")
     parser.add_argument("--send-description", action="store_true")
     parser.add_argument("--error", default="")
@@ -30,6 +33,11 @@ def main():
         "--budget", type=int, default=12000, help="Maximum number of source characters"
     )
     parser.add_argument("--trusted", action="store_true")
+    parser.add_argument(
+        "--usage-history",
+        action="store_true",
+        help="Use local anonymous repair counts for output forecasts",
+    )
     parser.add_argument(
         "--fit-context",
         action="store_true",
@@ -66,6 +74,11 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.action == "clear-usage":
+            if not History().clear():
+                raise ValueError("无法清空本地修复统计")
+            print(json.dumps({"status": "CLEARED"}))
+            return 0
         if (args.confirm_tokens or args.preview) and (args.action != "repair" or not args.provider):
             raise ValueError("预估仅适用于在线修复模式")
         if args.confirm_tokens:
@@ -116,6 +129,7 @@ def main():
                 error,
                 trusted=args.trusted,
                 token_budget=args.token_budget,
+                usage_history=History() if args.usage_history else None,
                 fit_context=args.fit_context,
                 approve=confirm if args.confirm_tokens or args.preview else None,
                 provider=args.provider,
