@@ -4,6 +4,7 @@ from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
+from .budget import actual_total, estimate
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, generate
 from .retrieval import context, rank
@@ -194,9 +195,13 @@ def repair(
     repeat=False,
     combine=False,
     progress=None,
+    approve=None,
+    token_budget=0,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
+    if type(token_budget) is not int or token_budget < 0:
+        raise ValueError("Token 预算必须是非负整数")
     if not trusted:
         raise ValueError("需要明确确认可信项目")
     if (provider is None) == (replay is None) or (
@@ -261,6 +266,38 @@ def repair(
         elif replay is None:
             if SECRET.search(payload["failure"]) or SECRET.search(str(payload.get("feedback", ""))):
                 return stop("REJECTED", "报错中可能有密钥，已阻止发送")
+            spent = actual_total(result["attempts"][0]) if number == 2 else 0
+            if token_budget and spent is None:
+                return stop("BUDGET", "首轮实际用量未知，已停止预算内重试")
+            remaining = token_budget - spent if token_budget else None
+            while True:
+                quote = estimate(provider, payload)
+                over = remaining is not None and quote["reserved"] > remaining
+                quote.update(
+                    round=number,
+                    rounds=limit,
+                    spent=spent,
+                    remaining=remaining,
+                    over=over,
+                    can_shrink=number == 1 and info["code_chars"] > 1,
+                )
+                attempt["estimate"] = quote
+                decision = approve(quote) if approve else "send"
+                if decision == "shrink" and quote["can_shrink"]:
+                    smaller, selected = locate(
+                        files, failure, variant, focus, info["code_chars"] // 2
+                    )
+                    if not any(b["editable"] for b in selected):
+                        return stop("BUDGET", "缩减后没有可编辑的代码，已停止发送")
+                    info, blocks = smaller, selected
+                    result.update(info)
+                    payload = {**payload, "files": blocks}
+                    continue
+                if over:
+                    return stop("BUDGET", "本轮预留（含输入余量和输出上限）超过剩余预算，未发送")
+                if decision != "send":
+                    return stop("CANCELLED", "已取消本轮请求，未发送")
+                break
             try:
                 answer, usage = generate(provider, payload)
             except ValueError as exc:

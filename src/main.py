@@ -30,6 +30,16 @@ def main():
         "--budget", type=int, default=12000, help="Maximum number of source characters"
     )
     parser.add_argument("--trusted", action="store_true")
+    parser.add_argument(
+        "--token-budget",
+        type=int,
+        default=0,
+        help="Estimated task token budget, 0 disables the gate",
+    )
+    parser.add_argument(
+        "--preview", action="store_true", help="Offline repair quote after trusted baseline tests"
+    )
+    parser.add_argument("--confirm-tokens", action="store_true", help="VS Code JSON lines protocol")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--provider", choices=["deepseek", "gemini"])
     group.add_argument("--replay", type=Path)
@@ -51,7 +61,26 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
-        error = sys.stdin.buffer.read(12000).decode() if args.stdin else args.error
+        if (args.confirm_tokens or args.preview) and (args.action != "repair" or not args.provider):
+            raise ValueError("预估仅适用于在线修复模式")
+        if args.confirm_tokens:
+            if not args.stdin or args.preview:
+                raise ValueError("确认模式需要独立的标准输入通道")
+            line = sys.stdin.buffer.readline(65537)
+            if not line.endswith(b"\n"):
+                raise ValueError("请求过长或不完整")
+            error = json.loads(line)
+            if not isinstance(error, str) or len(error.encode()) > 12000:
+                raise ValueError("报错必须为不超过 12000 字节的文本")
+        else:
+            error = sys.stdin.buffer.read(12000).decode() if args.stdin else args.error
+
+        def confirm(quote):
+            if args.preview:
+                return "preview"
+            print(json.dumps({"quote": quote}), file=sys.stderr, flush=True)
+            return sys.stdin.buffer.readline(32).decode().strip()
+
         if args.action == "suggest":
             if (
                 args.root
@@ -81,6 +110,8 @@ def main():
                 args.root,
                 error,
                 trusted=args.trusted,
+                token_budget=args.token_budget,
+                approve=confirm if args.confirm_tokens or args.preview else None,
                 provider=args.provider,
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
                 attempts=args.attempts,
@@ -93,13 +124,15 @@ def main():
                 budget=args.budget,
                 focus=args.focus,
             )
+        if args.preview and data.get("attempts") and data["attempts"][0].get("estimate"):
+            data = {"status": "PREVIEW", "estimate": data["attempts"][0]["estimate"]}
         if args.report:
             if args.report.resolve().is_relative_to(args.root.resolve()):
                 raise ValueError("报告请保存到目标项目之外")
             with args.report.open("x", encoding="utf8") as fp:
                 json.dump(data, fp, ensure_ascii=False, indent=2)
         print(json.dumps(data, ensure_ascii=False, indent=2))
-        return 0 if data["status"] in {"LOCATED", "VERIFIED"} else 2
+        return 0 if data["status"] in {"LOCATED", "VERIFIED", "PREVIEW"} else 2
     except (OSError, ValueError) as exc:
         print(json.dumps({"status": "ERROR", "reason": str(exc)}, ensure_ascii=False))
         return 1

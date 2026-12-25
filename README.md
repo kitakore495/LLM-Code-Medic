@@ -1,4 +1,6 @@
-# LLM Code Medic · V7.5
+# LLM Code Medic · V7.6
+
+**先看预算再发代码。** 在线修复在本地复现故障后，会逐轮展示输入 Token 估算、输出上限和预留量。可先缩减源码再决定是否发送，在设置中用 codeMedic.tokenBudget 限制预留。详见[修复预算](extension/README.md#修复预算)。
 
 **出错的输入太长？** 在已保存的 Python 文件中运行[缩减故障输入](extension/README.md#缩减故障输入)。提供函数名和一条会抛异常的列表或字符串，Code Medic 会在临时副本里尝试删掉无关部分，报告可复制的输入、异常位置和执行次数。仅适用于可信项目。
 

@@ -18,6 +18,13 @@ Use only editable files and the smallest justified changes. Preserve all unrelat
 If evidence is insufficient, return {"edits":[],"reason":"why"} instead of guessing."""
 
 
+OUTPUT_LIMIT = 2500
+
+
+def serialize(payload):
+    return json.dumps(payload, ensure_ascii=False)
+
+
 def generate(provider, payload):
     return request_json(provider, payload, SYSTEM)
 
@@ -47,8 +54,8 @@ def connection(provider, prompt):
     return base, key, model, effort, option
 
 
-def request_json(provider, payload, system, *, max_tokens=2500, timeout=60):
-    prompt = json.dumps(payload, ensure_ascii=False)
+def request_json(provider, payload, system, *, max_tokens=OUTPUT_LIMIT, timeout=60):
+    prompt = serialize(payload)
     base, key, model, effort, option = connection(provider, prompt)
     start = monotonic()
     try:

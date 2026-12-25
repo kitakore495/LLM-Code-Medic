@@ -15,6 +15,11 @@ export interface Excerpt {
     calls?:{path:string;line:number;at:number}[];
     path:string; start:number; end:number; sha:string; text:string; match:string; imports:string[];
 }
+export interface Quote {
+    model:string; margin:number; input:number; output_limit:number; reserved:number; round:number; rounds:number;
+    remaining:number|null; spent:number|null; over:boolean; can_shrink:boolean;
+    parts:{system:number;failure:number;files:number;feedback?:number};
+}
 export interface Result {
     reduction?: {original:number; value:string|unknown[]; valueJson:string; calls:number;
         status:"minimal"|"budget"|"inconclusive"; failure:string};
@@ -30,14 +35,17 @@ export interface Result {
     index?: {choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
         round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
-        usage?: {total_tokens?: number}; check?: Check;
+        estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
     }[];
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];
     evidence?: {path: string; start: number; end: number}[];
 }
-export function run(ctx: vscode.ExtensionContext, args: string[], error: string, onStage?:(stage:string,round:number)=>void): Promise<Result> {
+export function run(ctx: vscode.ExtensionContext, args: string[], error: string, onStage?:(stage:string,round:number)=>void,
+    approve?:(q:Quote)=>Promise<string>): Promise<Result> {
     const {engine,python}=runtime(ctx);
     return new Promise((resolve, reject) => {
+        const interactive=args.includes("--confirm-tokens");
+        if(interactive && !approve){reject(new Error("缺少预算确认回调"));return;}
         const proc = spawn(python, ["-X","utf8","-m",["propose","verify"].includes(args[0])?"src.edit":args[0]==="challenge"?"src.challenge":args[0]==="reduce"?"src.reduce":args[0]==="amplify"?"src.amplify":"src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage?330000:150000
         });
@@ -51,6 +59,10 @@ export function run(ctx: vscode.ExtensionContext, args: string[], error: string,
             for(const line of parts){
                 try {
                     const event=JSON.parse(line);
+                    if(interactive && event.quote && approve){
+                        const reply=(choice:string)=>{if(proc.stdin.writable){proc.stdin.write(choice+"\n");}};
+                        approve(event.quote).then(reply,()=>reply("cancel"));
+                    }
                     if(onStage && typeof event.stage==="string" && Number.isInteger(event.round)){
                         onStage(event.stage,event.round);
                     }
@@ -63,7 +75,8 @@ export function run(ctx: vscode.ExtensionContext, args: string[], error: string,
             try {resolve(JSON.parse(output));}
             catch {reject(new Error(log.slice(-600) || "后端超时或未返回有效结果，请检查 .venv"));}
         });
-        proc.stdin.end(error, "utf8");
+        if(interactive){proc.stdin.write(JSON.stringify(error)+"\n","utf8");}
+        else {proc.stdin.end(error, "utf8");}
     });
 }
 

@@ -294,7 +294,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 args.push("--repeat");
             }
             const msg = offline ? "离线回放将执行示例补丁和项目测试。" :
-                "将向 " + provider + " 发送代码片段和错误日志，并在本机执行模型生成的代码。可能产生费用。";
+                "先执行本地测试。逐轮确认预算后才向 " + provider + " 发送代码和错误日志并执行生成的代码，可能产生费用。";
             if (await dialogs.showWarningMessage(root + "\n" + msg + " 最多 " + rounds + " 轮。" + (rounds === 2 && !offline ? "第二轮将发送失败编辑及测试反馈。" : "") + (combine ? "可能额外测试一次本地组合。" : "") + (repeat ? "会复测基线和通过的补丁。" : "") + " 临时副本不隔离系统权限。", { modal: true }, "继续") !== "继续") {
                 return;
             }
@@ -303,19 +303,32 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 args.push("--replay", path.join((0, setup_1.runtime)(ctx).engine, "examples/checkout", combine ? "combine.json" : rounds === 2 ? "retry.json" : "replay.json"));
             }
             else {
-                args.push("--provider", provider);
+                args.push("--provider", provider, "--confirm-tokens", "--token-budget", String(config.get("tokenBudget", 0)));
             }
         }
         const query = error;
         view.state(repair ? "正在验证补丁" : "正在建立索引");
         const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, progress => repair ? (0, medicClient_1.run)(ctx, args, query, (stage, round) => {
-            const names = { combine: "本地组合互补修改", baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "请求模型", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
+            const names = { combine: "本地组合互补修改", baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "准备模型请求", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
             if (!Object.hasOwn(names, stage)) {
                 return;
             }
             const message = (round ? "第 " + round + " 轮 · " : "") + names[stage];
             view.state(message);
             progress?.report({ message });
+        }, async (q) => {
+            const parts = q.parts;
+            const available = q.remaining == null ? "未设置任务上限" : "任务剩余 " + q.remaining;
+            const detail = [
+                "约 " + q.input + " 输入 Token · 余量 " + q.margin + " · 输出上限 " + q.output_limit + " · 本轮预留 " + q.reserved,
+                "代码与位置 " + parts.files + " · 故障 " + parts.failure + " · 系统 " + parts.system + " · 反馈 " + (parts.feedback ?? 0),
+                available + (q.round > 1 ? " · 上轮实际 " + (q.spent ?? "未知") : ""),
+                q.over ? "超过软预算，已阻止本轮发送。" : "本地字符估算，实际用量可能不同。仅本轮授权。",
+                q.can_shrink ? "缩减会将当前源码字符量减半并重新检索，可能丢失线索。" : ""
+            ].filter(Boolean).join("\n");
+            const choices = [...q.over ? [] : ["发送本轮"], ...q.can_shrink ? ["缩减后重估"] : []];
+            const choice = await dialogs.showWarningMessage(q.model + " · 修复预算 " + q.round + "/" + q.rounds, { modal: true, detail }, ...choices);
+            return choice === "发送本轮" ? "send" : choice === "缩减后重估" ? "shrink" : "cancel";
         }) : worker.query(root, focus, query, budget, describe ? "symptom" : "focused"));
         view.show(root, result);
         if (id === "llm-code-medic") {
@@ -334,7 +347,10 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             output.appendLine("上下文代码量  " + result.code_chars + " 字符");
         }
         for (const a of result.attempts ?? []) {
-            const model = a.served || a.model || "离线回放";
+            const model = a.served || a.model || a.estimate?.model || a.provider;
+            if (a.estimate) {
+                output.appendLine("预计输入 " + a.estimate.input + " · 实际输入 " + (a.usage?.prompt_tokens ?? "未知") + " · 实际输出 " + (a.usage?.completion_tokens ?? "未知"));
+            }
             const usage = a.usage?.total_tokens;
             output.appendLine([model, usage == null ? "" : usage + " tokens",
                 a.elapsed_ms == null ? "" : a.elapsed_ms + " ms"].filter(Boolean).join(" · "));
@@ -352,7 +368,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         if (result.index?.files !== undefined) {
             output.appendLine("索引 " + result.index.files + " · 重建 " + result.index.reparsed);
         }
-        if (result.reason || id !== "llm-code-medic") {
+        if (result.attempts?.some(a => a.estimate) || result.reason || id !== "llm-code-medic") {
             output.show(true);
         }
         if (result.status !== "VERIFIED" || !result.changes?.length) {

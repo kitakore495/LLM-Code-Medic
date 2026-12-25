@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "7.5.0",
+    "version": "7.6.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -172,6 +172,14 @@
                     "scope": "application",
                     "default": true,
                     "description": "在可信 Python 工作区根据当前文件中的相似代码自动提供行尾补全。仅本地运行。"
+                },
+                "codeMedic.tokenBudget": {
+                    "type":"integer",
+                    "minimum":0,
+                    "maximum":1000000,
+                    "scope":"application",
+                    "default":0,
+                    "description":"在线修复任务的 Token 软预算。按估计输入、20% 输入余量及输出上限预留，重试扣除上轮实际总量。0 不设限，仍逐轮预览。"
                 },
                 "codeMedic.contextChars": {
                     "type": "integer",

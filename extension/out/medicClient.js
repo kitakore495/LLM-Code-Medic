@@ -6,9 +6,14 @@ const node_child_process_1 = require("node:child_process");
 const setup_1 = require("./setup");
 var setup_2 = require("./setup");
 Object.defineProperty(exports, "runtime", { enumerable: true, get: function () { return setup_2.runtime; } });
-function run(ctx, args, error, onStage) {
+function run(ctx, args, error, onStage, approve) {
     const { engine, python } = (0, setup_1.runtime)(ctx);
     return new Promise((resolve, reject) => {
+        const interactive = args.includes("--confirm-tokens");
+        if (interactive && !approve) {
+            reject(new Error("缺少预算确认回调"));
+            return;
+        }
         const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", ["propose", "verify"].includes(args[0]) ? "src.edit" : args[0] === "challenge" ? "src.challenge" : args[0] === "reduce" ? "src.reduce" : args[0] === "amplify" ? "src.amplify" : "src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage ? 330000 : 150000
         });
@@ -22,6 +27,12 @@ function run(ctx, args, error, onStage) {
             for (const line of parts) {
                 try {
                     const event = JSON.parse(line);
+                    if (interactive && event.quote && approve) {
+                        const reply = (choice) => { if (proc.stdin.writable) {
+                            proc.stdin.write(choice + "\n");
+                        } };
+                        approve(event.quote).then(reply, () => reply("cancel"));
+                    }
                     if (onStage && typeof event.stage === "string" && Number.isInteger(event.round)) {
                         onStage(event.stage, event.round);
                     }
@@ -41,7 +52,12 @@ function run(ctx, args, error, onStage) {
                 reject(new Error(log.slice(-600) || "后端超时或未返回有效结果，请检查 .venv"));
             }
         });
-        proc.stdin.end(error, "utf8");
+        if (interactive) {
+            proc.stdin.write(JSON.stringify(error) + "\n", "utf8");
+        }
+        else {
+            proc.stdin.end(error, "utf8");
+        }
     });
 }
 // A single in-flight query is guaranteed by the command controller.

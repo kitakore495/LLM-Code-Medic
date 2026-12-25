@@ -87,5 +87,24 @@ smoke.run().then(async()=>{
     assert.equal(lines.filter(l=>l.includes("failure → passed")).length,7);
     assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);
     assert.ok(lines.some(l=>l.includes("重建 0")));
+    const budgetCtx={extensionPath:__dirname,subscriptions:[]};
+    let previews=0;
+    mock.window.activeTextEditor=undefined;
+    require("./out/commands/fix").register(budgetCtx,{
+        showInputBox:async()=>"threshold\nsend\n中文",
+        showQuickPick:async()=>"deepseek",
+        showWarningMessage:async(msg,options,...actions)=>{
+            if(!options.detail){return "继续";}
+            assert.match(options.detail,/输入 Token/);
+            assert.ok(actions.includes("缩减后重估"));
+            return ++previews===1?"缩减后重估":undefined;
+        },
+        showErrorMessage:s=>assert.fail(s)
+    },"budget-test");
+    await mock.commands.executeCommand("budget-test.fix",file(path.join(root,"shop","rates.py")));
+    assert.equal(previews,2);
+    assert.ok(lines.some(l=>l.startsWith("CANCELLED ")));
+    for(const d of budgetCtx.subscriptions)d.dispose();
+    console.log("MEDIC_BUDGET_COMMAND_OK");
     console.log("HEADLESS_OK",diffs,"diffs");
 }).catch(err=>{console.error(err);process.exitCode=1;});
