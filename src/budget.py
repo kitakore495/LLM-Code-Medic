@@ -49,6 +49,21 @@ def actual_total(attempt):
     return total if type(total) is int and total > 0 else None
 
 
+def reconcile(quote, attempt):
+    """Compare reported and forecast usage without confusing a reservation with a prediction."""
+    total = actual_total(attempt)
+    usage = attempt.get("usage")
+    if not isinstance(usage, dict):
+        return {}
+    forecast = quote.get("forecast", {}).get("total")
+    output = usage.get("completion_tokens")
+    return {
+        "forecast_delta": total - forecast if total is not None and forecast is not None else None,
+        "reserve_delta": total - quote["reserved"] if total is not None else None,
+        "at_output_limit": type(output) is int and output >= quote["output_limit"],
+    }
+
+
 def meter(attempts, limit):
     """Only generation attempts count. Local composition and unsent quotes do not."""
     totals = [actual_total(a) for a in attempts if a.get("generation_started")]

@@ -2,7 +2,7 @@
 
 ## 安装与自检
 
-安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v7.11 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
+安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v7.12 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
 
 ~~~powershell
 python -m venv .venv
@@ -10,7 +10,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m src.doctor --bind
 ~~~
 
-在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-7.11.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
+在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-7.12.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
 
 绑定命令将版本和引擎绝对路径写入当前用户主目录的 .llm-code-medic/engine.json，不保存密钥。只绑定你信任的引擎，安装版会执行该目录下的 Python。移动引擎后请重新绑定并重载窗口。删除该文件可以解除绑定。不要把要分析的目标项目当作引擎。
 
@@ -66,7 +66,7 @@ def test_express():
 
 ## 开发模式与示例
 
-直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v7.11)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
+直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v7.12)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
 
 1. 在 VS Code 打开仓库根目录下的 extension 文件夹，按 F5。启动配置会在开发宿主打开 examples/checkout。
 2. 在示例打开 shop/quote.py，命令面板运行 Code Medic: 只读诊断，输入 delivery_fee。展开资源管理器里的 Code Medic，点击「定位依据」下的文件跳转到对应行。悬停可查看相对路径、匹配原因和入选片段。再次诊断同一项目时，可在「代码索引」检查重建数。
@@ -225,3 +225,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 首轮未通过且允许重试时，用总预算减去服务返回的首轮实际总消耗，未用掉的首轮额度也可以继续使用。第二轮超额时可选择「按预算选取」，按当前失败日志、仍失败与回归测试名重新排序。选择范围限定在第一轮发送过的源码内，允许缩小窗口。保留上轮修改的原始代码与现有反馈摘要。没有可行组合或设置限额但用量缺失时停止。应用前仍按实际选区核对补丁。
 
 命令行将 --attempts 2 和 --token-budget 搭配 --reserve-retry 使用。增加 --fit-context 才允许非交互超额时自动重选。服务 /repair 对应 attempts、token_budget、reserve_retry 和 fit_context。未开启两轮或没有总限额时不拆分预算。
+
+## 核对实际用量
+
+每轮生成结束后，Code Medic 输出面板会比对服务报告的总用量和发送前的历史参考。相似样本不足时不计算预测偏差。超出本轮预留与超出整个任务软预算分别显示。达到输出上限时请检查回答是否完整，尤其是没有解析出有效补丁时。即使补丁不可用，也可能已经产生费用。详见[独立验收报告](https://github.com/kitakore495/LLM-Code-Medic/blob/v7.12/docs/BUDGET_ACCEPTANCE.md)。

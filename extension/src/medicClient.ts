@@ -47,6 +47,16 @@ export interface Quote {
     remaining:number|null; spent:number|null; over:boolean; can_shrink:boolean;
     parts:{system:number;failure:number;files:number;feedback?:number};
 }
+type Comparison={forecast_delta?:number|null;reserve_delta?:number|null;at_output_limit?:boolean};
+export function comparisonLabel(c?:Comparison) {
+    if(!c){return "";}
+    const items:string[]=[];
+    const delta=c.forecast_delta;
+    if(delta!=null){items.push(delta===0?"实际与历史参考一致":"实际比历史参考"+(delta>0?"多 ":"少 ")+Math.abs(delta)+" Token");}
+    if(c.reserve_delta!=null && c.reserve_delta>0){items.push("超过本轮预留 "+c.reserve_delta+" Token");}
+    if(c.at_output_limit){items.push("达到输出上限，请检查补丁是否完整");}
+    return items.join(" · ");
+}
 export interface Result {
     cost?:{currency:string;range:PriceRange;cache_unknown:boolean;as_of:string}|null;
     meter?: {known:number;missing:number;limit:number|null;over:boolean|null};
@@ -64,7 +74,7 @@ export interface Result {
     index?: {choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
         round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
-        history_status?:string; estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
+        comparison?:Comparison; history_status?:string; estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
     }[];
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];
     evidence?: {path: string; start: number; end: number}[];

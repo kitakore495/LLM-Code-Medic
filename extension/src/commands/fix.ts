@@ -5,7 +5,7 @@ import * as path from "node:path";
 import {EvidenceView, usageLabel} from "../evidence";
 import {changedRange,checkSource,Follow,Source,describe} from "../sources";
 import {providers,runtime} from "../setup";
-import {run, forecastLabel, priceLabel, costLabel, Change, Check, DiagnosticWorker,Result} from "../medicClient";
+import {run, comparisonLabel, forecastLabel, priceLabel, costLabel, Change, Check, DiagnosticWorker,Result} from "../medicClient";
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const full = (doc: vscode.TextDocument) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
@@ -290,6 +290,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             if(a.estimate){
                 output.appendLine("预计输入 "+a.estimate.input+" · 实际输入 "+(a.usage?.prompt_tokens??"未知")+" · 实际输出 "+(a.usage?.completion_tokens??"未知"));
             }
+            const comparison=comparisonLabel(a.comparison);
+            if(comparison){output.appendLine(comparison);}
             const usage = a.usage?.total_tokens;
             output.appendLine([model, usage==null ? "" : usage+" tokens",
                 a.elapsed_ms==null ? "" : a.elapsed_ms+" ms"].filter(Boolean).join(" · "));

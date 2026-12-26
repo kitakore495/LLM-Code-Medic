@@ -396,6 +396,10 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             if (a.estimate) {
                 output.appendLine("预计输入 " + a.estimate.input + " · 实际输入 " + (a.usage?.prompt_tokens ?? "未知") + " · 实际输出 " + (a.usage?.completion_tokens ?? "未知"));
             }
+            const comparison = (0, medicClient_1.comparisonLabel)(a.comparison);
+            if (comparison) {
+                output.appendLine(comparison);
+            }
             const usage = a.usage?.total_tokens;
             output.appendLine([model, usage == null ? "" : usage + " tokens",
                 a.elapsed_ms == null ? "" : a.elapsed_ms + " ms"].filter(Boolean).join(" · "));

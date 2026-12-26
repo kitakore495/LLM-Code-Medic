@@ -5,7 +5,7 @@ from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
-from .budget import actual_total, estimate, meter
+from .budget import actual_total, estimate, meter, reconcile
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
 from .packing import covers, pack
@@ -405,6 +405,7 @@ def repair(
             except ValueError as exc:
                 return stop("ERROR", str(exc))
             finally:
+                attempt["comparison"] = reconcile(quote, attempt)
                 result["meter"] = meter(result["attempts"], token_budget)
                 result["cost"] = cost_summary(provider, result["attempts"])
                 if usage_history is not None:

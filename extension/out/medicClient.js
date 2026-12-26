@@ -4,6 +4,7 @@ exports.DiagnosticWorker = exports.runtime = void 0;
 exports.forecastLabel = forecastLabel;
 exports.priceLabel = priceLabel;
 exports.costLabel = costLabel;
+exports.comparisonLabel = comparisonLabel;
 exports.run = run;
 const node_child_process_1 = require("node:child_process");
 const setup_1 = require("./setup");
@@ -38,6 +39,23 @@ function costLabel(cost) {
     }
     const tier = cost.currency === "USD" ? "付费层参考，未核实免费额度" : "空闲至高峰时段";
     return "按用量折算 " + cost.currency + " " + money(cost.range) + " · " + tier + (cost.cache_unknown ? " · 缓存命中数未知" : "") + " · 非账单";
+}
+function comparisonLabel(c) {
+    if (!c) {
+        return "";
+    }
+    const items = [];
+    const delta = c.forecast_delta;
+    if (delta != null) {
+        items.push(delta === 0 ? "实际与历史参考一致" : "实际比历史参考" + (delta > 0 ? "多 " : "少 ") + Math.abs(delta) + " Token");
+    }
+    if (c.reserve_delta != null && c.reserve_delta > 0) {
+        items.push("超过本轮预留 " + c.reserve_delta + " Token");
+    }
+    if (c.at_output_limit) {
+        items.push("达到输出上限，请检查补丁是否完整");
+    }
+    return items.join(" · ");
 }
 function run(ctx, args, error, onStage, approve) {
     const { engine, python } = (0, setup_1.runtime)(ctx);

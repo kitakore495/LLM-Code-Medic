@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from "node:fs";
 import {homedir} from "node:os";
 import * as path from "node:path";
 
-export const version="7.11";
+export const version="7.12";
 export const binding=path.join(homedir(),".llm-code-medic","engine.json");
 export const setupHint="请在可信的 Code Medic v"+version+" 根目录使用 .venv 中的 Python 运行 -m src.doctor --bind";
 export function resolveEngine(raw:string):string{
