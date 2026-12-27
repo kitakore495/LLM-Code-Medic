@@ -7,8 +7,16 @@ import sys
 from pathlib import Path
 
 
+def supported(value):
+    if type(value) is list:
+        return all(map(supported, value))
+    if type(value) is dict:
+        return all(type(k) is str and supported(v) for k, v in value.items())
+    return type(value) in (bool, int, float, str, type(None))
+
+
 def main():
-    path, name, value = json.load(sys.stdin)
+    path, name, value, capture = json.load(sys.stdin)
     root = Path.cwd()
     sys.path[:0] = [str(root), str(root / "src")]
     parts = Path(path).with_suffix("").parts
@@ -28,7 +36,7 @@ def main():
     inspect.signature(fn, follow_wrapped=False).bind(value)
     result = "ok"
     try:
-        fn(value)
+        output = fn(value)
     except Exception as error:  # noqa: BLE001 - measuring arbitrary target exceptions
         frame = error.__traceback__
         site = None
@@ -41,6 +49,10 @@ def main():
         if not site:
             return
         result = f"{type(error).__module__}.{type(error).__qualname__} @ {site}"
+    if capture:
+        if result != "ok" or not supported(output):
+            return
+        result = json.dumps(output, allow_nan=False, sort_keys=True)
     Path(sys.argv[1]).write_text(result, "utf8")
 
 

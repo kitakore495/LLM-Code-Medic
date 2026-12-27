@@ -64,13 +64,14 @@ const smoke=require("./smoke.cjs");
 Module._load=load;
 smoke.run().then(async()=>{
     const uri=file(path.join(root,"reduce_sample.py"));
-    fs.writeFileSync(uri.fsPath,"def check(xs):\n    if 9007199254740993 in xs: raise ValueError()\n");
+    fs.writeFileSync(uri.fsPath,"def first(xs): return xs[0]\ndef check(xs):\n    if 9007199254740993 in xs: raise ValueError()\n");
     mock.window.activeTextEditor={document:await mock.workspace.openTextDocument(uri)};
     const ctx={extensionPath:__dirname,subscriptions:[]};
     const inputs=["check","[1,9007199254740993,2]"];
     let consent;
     require("./out/commands/fix").register(ctx,{
         showInputBox:async()=>inputs.shift(),
+        showQuickPick:async items=>items[0],
         showWarningMessage:async()=>consent,
         showErrorMessage:s=>assert.fail(s)
     },"reduce-test");
@@ -81,8 +82,16 @@ smoke.run().then(async()=>{
     inputs.push("check","[1,9007199254740993,2]");
     await mock.commands.executeCommand("reduce-test.reduce");
     assert.equal(lines.at(-1),"[9007199254740993]");
+    inputs.push("first","[1,2,3]");
+    await mock.commands.executeCommand("reduce-test.relation");
+    assert.equal(lines.at(-1),"[9007199254740993]");
+    consent="确认规则并检查";
+    inputs.push("first","[1,2,3]");
+    await mock.commands.executeCommand("reduce-test.relation");
+    assert.equal(lines.at(-2),"[2, 3] → 2");
+    assert.equal(lines.at(-1),"[3, 2] → 3");
     for(const d of ctx.subscriptions)d.dispose();
-    console.log("MEDIC_REDUCE_COMMAND_OK");
+    console.log("MEDIC_REDUCE_COMMAND_OK MEDIC_RELATION_OK");
     assert.equal(diffs,4);
     assert.equal(lines.filter(l=>l.includes("failure → passed")).length,7);
     assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);

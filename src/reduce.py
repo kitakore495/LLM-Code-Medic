@@ -101,7 +101,7 @@ def reduce_input(root, request):
     }
     worker = Path(__file__).with_name("_reduce_worker.py").resolve()
 
-    def probe(candidate):
+    def probe(candidate, capture=False):
         with tempfile.TemporaryDirectory(prefix="medic-reduce-") as tmp:
             repo = Path(tmp) / "repo"
             for key, code in files.items():
@@ -112,7 +112,7 @@ def reduce_input(root, request):
             try:
                 proc = subprocess.run(
                     [sys.executable, "-I", "-B", "-X", "utf8", str(worker), str(report)],
-                    input=json.dumps([path, name, candidate]).encode(),
+                    input=json.dumps([path, name, candidate, capture]).encode(),
                     cwd=repo,
                     check=False,
                     env=dict(env, HOME=tmp, USERPROFILE=tmp),
@@ -126,10 +126,16 @@ def reduce_input(root, request):
                 return None
             return report.read_text("utf8")
 
+    if "relation" in request:
+        from .relations import check_relation
+
+        return check_relation(value, request["relation"], lambda x: probe(x, True))
     return minimize(value, probe)
 
 
 if __name__ == "__main__":
+    from .relations import RelationMatch
+
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["reduce"])
     parser.add_argument("root", type=Path)
@@ -145,5 +151,7 @@ if __name__ == "__main__":
         result = reduce_input(args.root, payload)
         result["valueJson"] = json.dumps(result["value"])
         print(json.dumps({"reduction": result}))
+    except RelationMatch as exc:
+        print(json.dumps({"status": "matched", "reason": str(exc)}))
     except (TypeError, ValueError, OSError, RecursionError) as exc:
         print(json.dumps({"reason": str(exc)}))

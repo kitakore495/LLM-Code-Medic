@@ -61,6 +61,7 @@ export interface Result {
     cost?:{currency:string;range:PriceRange;cache_unknown:boolean;as_of:string}|null;
     meter?: {known:number;missing:number;limit:number|null;over:boolean|null};
     reduction?: {original:number; value:string|unknown[]; valueJson:string; calls:number;
+        relation?:string; otherJson?:string; leftJson?:string; rightJson?:string;
         status:"minimal"|"budget"|"inconclusive"; failure:string};
     reviewed?:string;filename?:string;code?:string;matrix?:number[][];selected?:number[];covered?:number;targets?:[string,number,number][];
     probes?:{seed?:[string,unknown[]];col:number;path:string;line:number;old:string;new:string;hint:string;status:string;failed:string[]}[];

@@ -155,25 +155,44 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw new Error("存在未保存的内容，请先保存再运行");
         }
         const editor=vscode.window.activeTextEditor;
-        if(action==="reduce"){
+        const checking=action==="relation";
+        if(action==="reduce" || checking){
             if(!focus || !editor || editor.document.uri.toString()!==target?.toString()){
                 throw new Error("请打开目标 Python 文件");
             }
             const sha=hash(editor.document.getText());
             const name=await dialogs.showInputBox({prompt:"当前文件中的公开同步函数名，接收一个位置参数"});
             if(!name){return;}
-            const inputJson=await dialogs.showInputBox({prompt:'触发异常的 JSON 列表或字符串，例如 [0,1,2] 或 "abc"。请勿输入敏感信息'});
+            const rules=["输入逆序后，输出应相同","整份输入重复一次后，输出应相同"];
+            const rule=checking?await dialogs.showQuickPick(rules,{title:"仅选择函数必须满足的规则"}):undefined;
+            if(checking && !rule){return;}
+            const relation=rule===rules[0]?"reverse":rule?"duplicate":undefined;
+            const inputJson=await dialogs.showInputBox({prompt:checking?
+                '输入 JSON 字符串或整数、字符串列表，例如 [3,1,2]。请勿包含敏感信息':'触发异常的 JSON 列表或字符串，例如 [0,1,2] 或 "abc"。请勿输入敏感信息'});
             if(!inputJson){return;}
-            const consent=await dialogs.showWarningMessage("缩减故障输入 · "+focus+" · "+name,{
-                modal:true,detail:"仅限可信代码。按本机权限在临时副本中导入并运行函数，最多 48 次，每次限 2 秒。代码仍可访问网络和本机文件。结果会显示在本地输出面板。"
-            },"运行缩减");
-            if(consent!=="运行缩减"){return;}
-            const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在缩减故障输入"},
-                ()=>run(ctx,["reduce",root,"--trusted"],JSON.stringify({path:focus,name,inputJson,sha})));
+            const button=checking?"确认规则并检查":"运行缩减";
+            const title=checking?"检查行为关系":"缩减故障输入";
+            const consent=await dialogs.showWarningMessage(title+" · "+focus+" · "+name,{
+                modal:true,detail:(rule?"确认 "+rule+"。函数须确定、无副作用，删项后的非空输入及其变换也须符合业务前提。\n":"")+"仅限可信代码。按本机权限在临时副本中导入并运行函数，最多 48 次，每次限 2 秒。代码仍可访问网络和本机文件。结果会显示在本地输出面板。"
+            },button);
+            if(consent!==button){return;}
+            const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在"+title},
+                ()=>run(ctx,["reduce",root,"--trusted"],JSON.stringify({path:focus,name,inputJson,sha,relation})));
             const r=result.reduction;
+            if(checking && !r && result.status==="matched" && result.reason){
+                await dialogs.showInformationMessage(result.reason);
+                return;
+            }
             if(!r){throw new Error(result.reason??"无法复现");}
             const state={minimal:"单步不可再删",budget:"达到执行上限",inconclusive:"部分执行不确定"}[r.status];
             output.appendLine(focus+" · "+name+" · "+r.failure);
+            if(r.relation){
+                output.appendLine("仅在所选规则成立时有效 · "+r.original+" → "+Array.from(r.value as Iterable<unknown>).length+" 项 · "+r.calls+" 次成对检查 · "+state);
+                output.appendLine(r.valueJson+" → "+r.leftJson);
+                output.appendLine(r.otherJson+" → "+r.rightJson);
+                output.show(true);
+                return;
+            }
             output.appendLine("快照输入长度 "+r.original+" → "+Array.from(r.value as Iterable<unknown>).length+" · "+r.calls+" 次执行 · "+state);
             output.appendLine(r.valueJson);
             output.show(true);
@@ -419,7 +438,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw e;
         }finally{busy=false;}
     }
-    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce","clearUsage"]) {
+    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce","relation","clearUsage"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;

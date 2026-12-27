@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.12.0");
+    assert.equal(extension?.packageJSON.version,"7.13.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.12","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.13","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -68,11 +68,17 @@ exports.run=async()=>{
         console.log("MEDIC_BUDGET_INSTALLED_OK");
         assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.reduce"));
         require("node:fs").writeFileSync(path.join(root,"sample_reduce.py"),
-            "def check(x):\n    if '!' in x: raise ValueError()\n",{flag:"wx"});
+            "def first(x): return x[0]\ndef check(x):\n    if '!' in x: raise ValueError()\n",{flag:"wx"});
         const reduced=await run(client,["reduce",root,"--trusted"],JSON.stringify({
             path:"sample_reduce.py",name:"check",inputJson:'"abc!xyz"'}));
         assert.equal(reduced.reduction.valueJson,'"!"');
         assert.equal(reduced.reduction.status,"minimal");
+        assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.relation"));
+        const pair=await run(client,["reduce",root,"--trusted"],JSON.stringify({
+            path:"sample_reduce.py",name:"first",inputJson:'[4,1,3]',relation:"reverse"}));
+        assert.equal(pair.reduction.valueJson,"[1, 3]");
+        assert.equal(pair.reduction.otherJson,"[3, 1]");
+        console.log("MEDIC_RELATION_INSTALLED_OK");
         console.log("MEDIC_REDUCE_OK",JSON.stringify(reduced));
         const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");
         assert.ok(result.sources.some(r=>r.path==="shop/receipt.py"));
