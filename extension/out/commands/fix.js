@@ -89,39 +89,109 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         view.mark(reverse ? "已撤销补丁" : "已应用至编辑器");
         dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器，尚未自动保存");
     }
-    async function challenge(root, request, scope, examples = [], detail = "") {
+    async function challenge(root, request, scope, examples = [], detail = "", known) {
+        const invoke = (req) => (0, medicClient_1.run)(ctx, ["challenge", root, "--trusted"], JSON.stringify(req));
+        const preview = known ?? await invoke({ ...request, preview: true });
+        const { planId, batchSize, total } = preview;
+        if (!planId || !batchSize || !total) {
+            return preview.reason ?? "没有可检查的条件";
+        }
+        const full = "检查全部 " + total + " 处";
+        const quick = "只查前 " + batchSize + " 处";
+        const choices = total > batchSize ? [full, quick] : ["运行检查"];
         const consent = await dialogs.showWarningMessage("检查测试盲区 · " + scope, {
-            modal: true, detail: detail + "仅限可信代码。在临时副本以本机权限执行仓库 pytest 最多 5 次，每次限 15 秒。每次只改变一处条件。不改原文件、不调用模型、不包含临时验收样例。"
-        }, "运行检查");
-        if (consent !== "运行检查") {
+            modal: true, detail: detail + "共 " + total + " 处支持的条件，按顺序每批最多 " + batchSize + " 处，每批先复测原测试，再逐处改动。全部检查最多运行 " +
+                (total + Math.ceil(total / batchSize)) + " 次 pytest，每次限 15 秒。取消后本批结束即停止。\n仅限可信代码。在临时副本以本机权限运行。不改原文件、不调用模型、不包含临时验收样例。"
+        }, ...choices);
+        if (!consent || !choices.includes(consent)) {
             return "已取消检查";
         }
-        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在检查测试盲区" }, () => (0, medicClient_1.run)(ctx, ["challenge", root, "--trusted"], JSON.stringify(request)));
-        if (!result.probes) {
-            return result.reason ?? "未完成检查";
-        }
-        if (vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath === root)) {
-            return "检查期间有未保存的修改，请保存后重试";
-        }
-        const rows = result.probes;
-        const missed = rows.filter(r => r.status === "SURVIVED").length;
-        const unknown = rows.filter(r => r.status === "UNKNOWN").length;
-        const report = "原测试通过 " + result.passed + " 项，检查 " + rows.length + "/" + result.total + " 处，测试未发现 " + missed + " 处，无法判断 " + unknown + " 处";
-        output.appendLine("\n测试盲区 · " + scope + "\n" + report);
-        for (const r of rows) {
-            const finding = r.status === "SURVIVED" ? "测试仍通过 · " + r.hint :
-                r.status === "CAUGHT" ? "测试失败 · " + r.failed.join(", ") : "无法判断 · 测试执行或集合异常";
-            output.appendLine(r.path + ":" + r.line + "  " + r.old + " → " + r.new + "  " + finding);
-        }
+        const target = consent === quick ? batchSize : total;
+        const groups = [];
+        const dirty = () => vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath === root);
+        let done = 0, missed = 0, unknown = 0;
+        output.appendLine("\n测试盲区 · " + scope);
+        const stopped = await vscode.window.withProgress({
+            location: vscode.ProgressLocation.Notification, title: "Code Medic 正在检查测试盲区", cancellable: true
+        }, async (progress, cancel) => {
+            while (done < target) {
+                if (cancel?.isCancellationRequested) {
+                    return true;
+                }
+                const end = Math.min(target, done + batchSize);
+                progress?.report({ message: "第 " + (done + 1) + "–" + end + " 处，共 " + target + " 处" });
+                const req = { ...request, planId, offset: done, baselineId: groups[0]?.result.baselineId };
+                const result = await invoke(req);
+                if (!result.probes || result.planId !== planId || result.offset !== done ||
+                    result.total !== total || result.probes.length !== end - done || !result.reviewed ||
+                    !result.baselineId || dirty()) {
+                    throw new Error(result.reason ?? "检查范围或文件发生变化，请重新检查");
+                }
+                if (groups.length && groups[0].result.baselineId !== result.baselineId) {
+                    throw new Error("各批原测试的用例或状态不一致，请检查测试稳定性");
+                }
+                const label = "第 " + (done + 1) + "–" + end + " 处";
+                groups.push({ result, request: { ...req, baselineId: result.baselineId }, label });
+                output.appendLine(label + " · 原测试通过 " + result.passed + " 项");
+                for (const r of result.probes) {
+                    if (r.status === "SURVIVED") {
+                        missed++;
+                    }
+                    if (r.status === "UNKNOWN") {
+                        unknown++;
+                    }
+                    const finding = r.status === "SURVIVED" ? "测试仍通过 · " + r.hint :
+                        r.status === "CAUGHT" ? "测试失败 · " + r.failed.join(", ") : "无法判断 · 测试执行或集合异常";
+                    output.appendLine(r.path + ":" + r.line + "  " + r.old + " → " + r.new + "  " + finding);
+                }
+                progress?.report({ increment: (end - done) * 100 / target });
+                done = end;
+                if (cancel?.isCancellationRequested) {
+                    return true;
+                }
+            }
+            return false;
+        }).then(value => value, (error) => {
+            output.appendLine("本轮未完成，以上记录不能作为当前版本的完整结论。" + String(error));
+            output.show(true);
+            throw error;
+        });
+        const report = (stopped ? "已停止 · " : "") + "检查 " + done + "/" + total + " 处，测试未发现 " + missed +
+            " 处，无法判断 " + unknown + " 处，未检查 " + (total - done) + " 处";
+        output.appendLine(report);
         output.appendLine((detail ? "仅检查暂存快照，行号对应暂存源码。" : "只检查已保存的仓库测试。") + "未发现变化也可能是等价行为，不代表一定有缺陷。");
         output.show(true);
-        if (!missed || !result.reviewed) {
+        if (!missed || stopped) {
             return report;
         }
         const next = await dialogs.showInformationMessage(report, "生成回归测试", "仅看报告");
         if (next !== "生成回归测试") {
             return report;
         }
+        const pending = groups.filter(g => g.result.probes?.some(r => r.status === "SURVIVED"));
+        let summary = report;
+        while (pending.length) {
+            const group = pending.shift();
+            if (groups.length > 1) {
+                const paths = group.result.probes.filter(r => r.status === "SURVIVED").map(r => r.path + ":" + r.line);
+                const choice = await dialogs.showInformationMessage(group.label + " · " + paths.join("、"), "处理本批", "跳过本批", "结束");
+                if (choice === "跳过本批") {
+                    continue;
+                }
+                if (choice !== "处理本批") {
+                    break;
+                }
+            }
+            summary = await draft(root, group.request, group.result, examples, report);
+            if (groups.length > 1) {
+                output.appendLine(group.label + " · " + summary);
+            }
+        }
+        return groups.length > 1 ? report + "。各批草稿结果见输出。" : summary;
+    }
+    async function draft(root, request, result, examples, report) {
+        const rows = result.probes;
+        const missed = rows.filter(r => r.status === "SURVIVED").length;
         const seeds = rows.flatMap(r => r.seed ? [[...r.seed, "待填写"]] : []);
         const prefill = examples.length ? examples : seeds;
         const raw = await dialogs.showInputBox({
@@ -275,22 +345,22 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                 throw new Error(preview.reason ?? "无法预览暂存改动");
             }
             const scope = "Git 暂存区 · 基准 " + stage.base + " · 快照 " + stage.token.slice(0, 10);
-            const selected = stage.locations.slice(0, 4);
+            const selected = stage.locations.slice(0, preview.batchSize);
             output.appendLine("\n" + scope + " · " + root);
             output.appendLine("暂存变化 " + stage.changed + " 个路径，可检查 " + stage.locations.length + " 处条件。仅使用暂存的源码、测试和配置。");
             for (const note of stage.notes) {
                 output.appendLine(note);
             }
-            stage.locations.forEach((site, i) => output.appendLine((i < 4 ? "计划检查 " : "超过本次上限，未检查 ") + site));
+            stage.locations.forEach((site, i) => output.appendLine("候选 " + (i + 1) + " · " + site));
             output.show(true);
             if (!selected.length) {
                 void dialogs.showInformationMessage(stage.changed ? "暂存改动中没有支持的条件，未运行测试。详见输出。" : "暂无 Git 暂存改动。");
                 return;
             }
             const info = "仓库 " + root + "\n不包含未暂存的修改。测试文件也取自暂存区。\n" +
-                "本次检查 " + selected.length + "/" + stage.locations.length + " 处，按暂存行号\n" + selected.join("\n") + "\n" +
+                "首批 " + selected.length + "/" + stage.locations.length + " 处，按暂存行号\n" + selected.join("\n") + "\n" +
                 (stage.notes.length ? "其他路径说明见 Code Medic 输出面板。\n" : "");
-            const msg = await challenge(root, { staged: true, token: stage.token }, scope, [], info);
+            const msg = await challenge(root, { staged: true, token: stage.token }, scope, [], info, preview);
             void dialogs.showInformationMessage(msg);
             return;
         }

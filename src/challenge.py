@@ -268,12 +268,30 @@ def current(root, request):
     return snapshot_id(snapshot(root))
 
 
+def batch(candidate, probes, token, request):
+    # Lock both the source and the ordered list of sites across separate subprocesses.
+    key = digest(json.dumps([token, snapshot_id(candidate), probes], sort_keys=True))
+    offset = request.get("offset", 0)
+    if type(offset) is not int or offset < 0 or offset % LIMIT or offset >= max(len(probes), 1):
+        raise ValueError("检查批次无效")
+    if (offset or "planId" in request) and key != request.get("planId"):
+        raise StageError("代码或检查位置已变化，请重新预览")
+    return key, probes[offset : offset + LIMIT]
+
+
 def challenge(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise ValueError("仅在确认可信后运行")
     candidate, probes, token, info = review(root, request)
-    if info and request.get("preview"):
-        return {"status": "PREVIEW", "stage": info, "total": len(probes)}
+    key, selected = batch(candidate, probes, token, request)
+    if request.get("preview"):
+        return {
+            "status": "PREVIEW",
+            "stage": info,
+            "total": len(probes),
+            "planId": key,
+            "batchSize": LIMIT,
+        }
     if not probes:
         return {"status": "EMPTY", "reason": "所选行没有支持的比较或开关条件"}
     base = run_tests(candidate, timeout=15)
@@ -284,8 +302,11 @@ def challenge(root, request, *, trusted=False):
         or not set(base["cases"].values()) <= {"passed", "skipped"}
     ):
         return {"status": "UNVERIFIED", "reason": "当前版本的测试未正常通过，请先检查原测试"}
+    baseline_id = digest(json.dumps(base["cases"], sort_keys=True))
+    if request.get("baselineId", baseline_id) != baseline_id:
+        raise StageError("各批测试用例或状态发生变化，请检查测试稳定性")
     rows = []
-    for probe in probes[:LIMIT]:
+    for probe in selected:
         result = run_tests(mutate(candidate, probe), timeout=15)
         status, failed = classify(base, result)
         rows.append(
@@ -301,6 +322,9 @@ def challenge(root, request, *, trusted=False):
         return {"status": "UNVERIFIED", "reason": "检查期间项目已改变，请重试"}
     return {
         "status": "CHECKED",
+        "planId": key,
+        "offset": request.get("offset", 0),
+        "baselineId": baseline_id,
         "reviewed": token,
         "probes": rows,
         "total": len(probes),

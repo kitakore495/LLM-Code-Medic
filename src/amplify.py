@@ -7,7 +7,7 @@ import sys
 from itertools import combinations
 from pathlib import Path
 
-from .challenge import LIMIT, classify, current, mutate, review
+from .challenge import batch, classify, current, mutate, review
 from .edit import contract
 from .verify import run_tests
 from .workspace import digest
@@ -113,6 +113,7 @@ def amplify(root, request, *, trusted=False):
     candidate, sites, token, _ = review(root, scope)
     if token != request.get("reviewed"):
         raise ValueError("检查后的工作区已改变，请重新检查")
+    _, selected = batch(candidate, sites, token, scope)
     checks = request["checks"]
     if not checks:
         raise ValueError("需要提供至少一条已确认预期值的样例")
@@ -124,8 +125,11 @@ def amplify(root, request, *, trusted=False):
     original = run_tests(candidate, timeout=8)
     if not clean(original):
         raise ValueError("原测试未通过，不能生成回归用例")
+    baseline_id = digest(json.dumps(original["cases"], sort_keys=True))
+    if scope.get("baselineId", baseline_id) != baseline_id:
+        raise ValueError("检查后原测试用例或状态改变，请重新检查")
     probes = []
-    for site in sites[:LIMIT]:
+    for site in selected:
         result = run_tests(mutate(candidate, site), timeout=8)
         status, _ = classify(original, result)
         if status == "UNKNOWN":
