@@ -73,6 +73,7 @@ smoke.run().then(async()=>{
         showInputBox:async()=>inputs.shift(),
         showQuickPick:async items=>items[0],
         showWarningMessage:async()=>consent,
+        showInformationMessage:async()=>undefined,
         showErrorMessage:s=>assert.fail(s)
     },"reduce-test");
     const size=lines.length;
@@ -90,6 +91,22 @@ smoke.run().then(async()=>{
     await mock.commands.executeCommand("reduce-test.relation");
     assert.equal(lines.at(-2),"[2, 3] → 2");
     assert.equal(lines.at(-1),"[3, 2] → 3");
+    const stageRoot=fs.mkdtempSync(path.join(tmp,"staged-"));
+    folder.uri=file(stageRoot);
+    const localGit=(...args)=>require("node:child_process").execFileSync("git",["-C",stageRoot,...args]);
+    localGit("init","-q");
+    fs.writeFileSync(path.join(stageRoot,"price.py"),"def fee(x): return x >= 100\n");
+    fs.writeFileSync(path.join(stageRoot,"test_price.py"),"from price import fee\ndef test_price(): assert fee(120)\n");
+    localGit("add","price.py","test_price.py");
+    fs.writeFileSync(path.join(stageRoot,"price.py"),"broken!");
+    consent=undefined;
+    await mock.commands.executeCommand("reduce-test.staged");
+    assert.equal(lines.at(-1),"计划检查 price.py:1");
+    consent="运行检查";
+    await mock.commands.executeCommand("reduce-test.staged");
+    assert.ok(lines.some(x=>x.includes("price.py:1  >= → >") && x.includes("测试仍通过")));
+    console.log("MEDIC_STAGED_OK");
+    folder.uri=file(root);
     for(const d of ctx.subscriptions)d.dispose();
     console.log("MEDIC_REDUCE_COMMAND_OK MEDIC_RELATION_OK");
     assert.equal(diffs,4);

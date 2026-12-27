@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.13.0");
+    assert.equal(extension?.packageJSON.version,"7.14.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.13","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.14","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -78,6 +78,21 @@ exports.run=async()=>{
             path:"sample_reduce.py",name:"first",inputJson:'[4,1,3]',relation:"reverse"}));
         assert.equal(pair.reduction.valueJson,"[1, 3]");
         assert.equal(pair.reduction.otherJson,"[3, 1]");
+        assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.staged"));
+        const io=require("node:fs");
+        const gitRoot=io.mkdtempSync(path.join(require("node:os").tmpdir(),"medic-index-"));
+        const gitEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.toUpperCase().startsWith("GIT_")));
+        const git=(...args)=>require("node:child_process").execFileSync("git",["-C",gitRoot,...args],{env:gitEnv});
+        git("init","-q");
+        io.writeFileSync(path.join(gitRoot,"sample.py"),"def fee(x): return x >= 100");
+        io.writeFileSync(path.join(gitRoot,"test_sample.py"),"from sample import fee\ndef test_threshold(): assert fee(100)");
+        git("add","sample.py","test_sample.py");
+        io.writeFileSync(path.join(gitRoot,"sample.py"),"broken!");
+        const staged=(payload)=>run(client,["challenge",gitRoot,"--trusted"],JSON.stringify({staged:true,...payload}));
+        const preview=await staged({preview:true});
+        assert.deepEqual(preview.stage.locations,["sample.py:1"]);
+        assert.equal((await staged({token:preview.stage.token})).probes[0].status,"CAUGHT");
+        console.log("MEDIC_STAGED_INSTALLED_OK");
         console.log("MEDIC_RELATION_INSTALLED_OK");
         console.log("MEDIC_REDUCE_OK",JSON.stringify(reduced));
         const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");

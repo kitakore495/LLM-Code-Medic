@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "7.13.0",
+    "version": "7.14.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -30,6 +30,11 @@
     "contributes": {
         "commands": [
             {"command":"llm-code-medic.clearUsage","title":"Code Medic: 清空本地修复用量历史"},
+            {
+                "command":"llm-code-medic.staged",
+                "title":"Code Medic: 检查 Git 暂存改动的测试盲区",
+                "enablement":"isWorkspaceTrusted"
+            },
             {
                 "command":"llm-code-medic.relation",
                 "title":"Code Medic: 检查行为关系并缩减反例",

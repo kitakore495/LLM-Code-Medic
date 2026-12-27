@@ -8,6 +8,7 @@ import sys
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from .staged import StageError, identity, staged, stamp
 from .verify import run_tests, snapshot_id
 from .workspace import SECRET, digest, editable, snapshot
 
@@ -102,6 +103,10 @@ def plan(files, request):
         ):
             raise ValueError("行号范围无效")
         targets[p] = (files[p], range(start, end + 1))
+    return collect(files, targets)
+
+
+def collect(files, targets):
     candidate = files.copy()
     probes = []
     for path, (text, selected) in targets.items():
@@ -241,11 +246,34 @@ def seed(files, probe):
     return [module + "." + fn.name, [*prefix, value]]
 
 
+def review(root, request):
+    if not request.get("staged"):
+        files = snapshot(root)
+        candidate, probes = plan(files, request)
+        return candidate, probes, snapshot_id(files), None
+    files, targets, info = staged(root)
+    token = info["token"]
+    if not request.get("preview") and token != request.get("token"):
+        raise StageError("暂存区或 HEAD 已变化，请重新预览")
+    candidate, probes = collect(files, {p: (files[p], lines) for p, lines in targets.items()})
+    found = {probe["path"] for probe in probes}
+    info["notes"].extend(f"{p} · 改动行无支持的条件" for p in targets if p not in found)
+    info["locations"] = [f"{r['path']}:{r['line']}" for r in probes]
+    return candidate, probes, token, info
+
+
+def current(root, request):
+    if request.get("staged"):
+        return stamp(identity(root))
+    return snapshot_id(snapshot(root))
+
+
 def challenge(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise ValueError("仅在确认可信后运行")
-    files = snapshot(root)
-    candidate, probes = plan(files, request)
+    candidate, probes, token, info = review(root, request)
+    if info and request.get("preview"):
+        return {"status": "PREVIEW", "stage": info, "total": len(probes)}
     if not probes:
         return {"status": "EMPTY", "reason": "所选行没有支持的比较或开关条件"}
     base = run_tests(candidate, timeout=15)
@@ -269,11 +297,11 @@ def challenge(root, request, *, trusted=False):
                 "seed": seed(candidate, probe) if status == "SURVIVED" else None,
             }
         )
-    if snapshot_id(snapshot(root)) != snapshot_id(files):
+    if current(root, request) != token:
         return {"status": "UNVERIFIED", "reason": "检查期间项目已改变，请重试"}
     return {
         "status": "CHECKED",
-        "reviewed": snapshot_id(files),
+        "reviewed": token,
         "probes": rows,
         "total": len(probes),
         "passed": list(base["cases"].values()).count("passed"),
@@ -289,7 +317,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         answer = challenge(args.root, json.load(sys.stdin), trusted=args.trusted)
-    except (ValueError, TypeError, KeyError, SyntaxError, OSError, RecursionError):
+    except SyntaxError:
+        answer = {"status": "ERROR", "reason": "无法解析选中的 Python 源码，请检查对应版本的语法"}
+    except StageError as exc:
+        answer = {"status": "UNVERIFIED", "reason": str(exc)}
+    except (ValueError, TypeError, KeyError, OSError, RecursionError):
         answer = {
             "status": "ERROR",
             "reason": "无法生成检查，请确认文件已保存、语法正确且项目未改变",

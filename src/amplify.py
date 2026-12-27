@@ -7,10 +7,10 @@ import sys
 from itertools import combinations
 from pathlib import Path
 
-from .challenge import LIMIT, classify, mutate, plan
+from .challenge import LIMIT, classify, current, mutate, review
 from .edit import contract
-from .verify import run_tests, snapshot_id
-from .workspace import digest, snapshot
+from .verify import run_tests
+from .workspace import digest
 
 
 def minimum_cover(hits):
@@ -109,10 +109,10 @@ def matrix(files, original, probes, checks, chosen, filename):
 def amplify(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise ValueError("需要先确认可信代码和样例")
-    files = snapshot(root)
-    if snapshot_id(files) != request.get("reviewed"):
+    scope = request["scope"]
+    candidate, sites, token, _ = review(root, scope)
+    if token != request.get("reviewed"):
         raise ValueError("检查后的工作区已改变，请重新检查")
-    candidate, sites = plan(files, request["scope"])
     checks = request["checks"]
     if not checks:
         raise ValueError("需要提供至少一条已确认预期值的样例")
@@ -143,7 +143,7 @@ def amplify(root, request, *, trusted=False):
     replay, code = matrix(candidate, original, probes, checks, chosen, filename)
     if replay != [hits[i] for i in chosen]:
         raise ValueError("精简后复测结果不一致，可能存在测试顺序依赖")
-    if snapshot_id(snapshot(root)) != request["reviewed"]:
+    if current(root, scope) != request["reviewed"]:
         raise ValueError("验证期间工作区已改变，请重试")
     covered = set().union(*hits)
     return {

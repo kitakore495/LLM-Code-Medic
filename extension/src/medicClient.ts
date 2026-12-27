@@ -63,6 +63,7 @@ export interface Result {
     reduction?: {original:number; value:string|unknown[]; valueJson:string; calls:number;
         relation?:string; otherJson?:string; leftJson?:string; rightJson?:string;
         status:"minimal"|"budget"|"inconclusive"; failure:string};
+    stage?:{base:string;token:string;notes:string[];locations:string[];changed:number};
     reviewed?:string;filename?:string;code?:string;matrix?:number[][];selected?:number[];covered?:number;targets?:[string,number,number][];
     probes?:{seed?:[string,unknown[]];col:number;path:string;line:number;old:string;new:string;hint:string;status:string;failed:string[]}[];
     total?:number; passed?:number;

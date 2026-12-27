@@ -5,6 +5,7 @@ import pytest
 from eval.amplify import CHECKS, experiment
 from eval.challenge import CODE, TESTS
 from src import amplify as amp
+from src.verify import snapshot_id
 from src.workspace import digest, snapshot
 
 
@@ -43,7 +44,7 @@ def ready(root):
     return {
         "scope": {"path": "fees.py", "sha": digest(CODE), "start": 1, "end": 4},
         "checks": CHECKS,
-        "reviewed": amp.snapshot_id(snapshot(root)),
+        "reviewed": snapshot_id(snapshot(root)),
         "survivors": [["fees.py", 2, 7], ["fees.py", 4, 23]],
     }
 
