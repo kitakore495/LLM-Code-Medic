@@ -68,6 +68,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         const target=consent===quick?batchSize:total;
         const groups:{result:Result;request:object;label:string}[]=[];
         const dirty=()=>vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root);
+        const started=performance.now();
+        const elapsed=()=>((performance.now()-started)/1000).toFixed(1)+" 秒";
         let done=0,missed=0,unknown=0;
         output.appendLine("\n测试盲区 · "+scope);
         const stopped=await vscode.window.withProgress({
@@ -89,13 +91,13 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 }
                 const label="第 "+(done+1)+"–"+end+" 处";
                 groups.push({result,request:{...req,baselineId:result.baselineId},label});
-                output.appendLine(label+" · 原测试通过 "+result.passed+" 项");
-                for(const r of result.probes){
+                output.appendLine(label+" · 原测试通过 "+result.passed+" 项 · 累计 "+elapsed());
+                for(const [i,r] of result.probes.entries()){
                     if(r.status==="SURVIVED"){missed++;}
                     if(r.status==="UNKNOWN"){unknown++;}
                     const finding=r.status==="SURVIVED"?"测试仍通过 · "+r.hint:
                         r.status==="CAUGHT"?"测试失败 · "+r.failed.join(", "):"无法判断 · 测试执行或集合异常";
-                    output.appendLine(r.path+":"+r.line+"  "+r.old+" → "+r.new+"  "+finding);
+                    output.appendLine("#"+(done+i+1)+" · "+r.path+":"+r.line+"  "+r.old+" → "+r.new+"  "+finding);
                 }
                 progress?.report({increment:(end-done)*100/target});
                 done=end;
@@ -108,7 +110,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw error;
         });
         const report=(stopped?"已停止 · ":"")+"检查 "+done+"/"+total+" 处，测试未发现 "+missed+
-            " 处，无法判断 "+unknown+" 处，未检查 "+(total-done)+" 处";
+            " 处，无法判断 "+unknown+" 处，未检查 "+(total-done)+" 处 · 耗时 "+elapsed();
         output.appendLine(report);
         output.appendLine((detail?"仅检查暂存快照，行号对应暂存源码。":"只检查已保存的仓库测试。")+"未发现变化也可能是等价行为，不代表一定有缺陷。");
         output.show(true);
@@ -120,7 +122,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         while(pending.length){
             const group=pending.shift()!;
             if(groups.length>1){
-                const paths=group.result.probes!.filter(r=>r.status==="SURVIVED").map(r=>r.path+":"+r.line);
+                const paths=group.result.probes!.flatMap((r,i)=>r.status==="SURVIVED"?["#"+((group.result.offset??0)+i+1)+" "+r.path+":"+r.line]:[]);
                 const choice=await dialogs.showInformationMessage(group.label+" · "+paths.join("、"),"处理本批","跳过本批","结束");
                 if(choice==="跳过本批"){continue;}
                 if(choice!=="处理本批"){break;}
@@ -155,7 +157,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             modal:true,detail:"将在临时副本以本机权限额外运行最多 15 次 pytest，每次限 8 秒。不会写入项目。\n"+JSON.stringify(checks)
         },"验证并精简");
         if(yes!=="验证并精简"){return report;}
-        const survivors=rows.filter(r=>r.status==="SURVIVED").map(r=>[r.path,r.line,r.col]);
+        const missedRows=rows.filter(r=>r.status==="SURVIVED");
+        const survivors=missedRows.map(r=>[r.path,r.line,r.col]);
         const payload={scope:request,checks,reviewed:result.reviewed,survivors};
         const amplified=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在逐个验证、精简并复测样例"},
             ()=>run(ctx,["amplify",root,"--trusted"],JSON.stringify(payload)));
@@ -168,7 +171,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         const summary="保留 "+amplified.selected.length+"/"+checks.length+" 条，能发现 "+amplified.covered+"/"+missed+" 处漏检改动";
         output.appendLine(summary);
         amplified.matrix.forEach((hits,i)=>{
-            const names=hits.map(n=>survivors[n][0]+":"+survivors[n][1]);
+            const names=hits.map(n=>"#"+((result.offset??0)+rows.indexOf(missedRows[n])+1)+" "+survivors[n][0]+":"+survivors[n][1]);
             output.appendLine("样例 "+(i+1)+(amplified.selected?.includes(i)?" · 保留":" · 未选")+" → "+(names.join(", ")||"无"));
         });
         const open=await dialogs.showInformationMessage(summary,{modal:true,
