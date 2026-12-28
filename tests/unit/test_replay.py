@@ -221,3 +221,21 @@ def test_failing_old_definition_and_unmapped_are_not_new():
     )
     assert [x["origin"] for x in out["assertions"]] == ["unchanged", "unknown"]
     assert out["unmapped"] == 1 and len(out["definitions"]) == 1
+
+
+def test_report_snapshot_checks_index_without_running_tests(scratch, monkeypatch):
+    init(scratch)
+    monkeypatch.setattr(r, "run_tests", Mock(side_effect=AssertionError))
+    monkeypatch.setattr(r, "prepare", Mock(side_effect=AssertionError))
+
+    def snapshot():
+        return r.replay(scratch, {"identity": True}, trusted=True)["reviewed"]
+
+    with pytest.raises(r.StageError):
+        r.replay(scratch, {"identity": True})
+    initial = snapshot()
+    (scratch / "fees.py").write_bytes(b"pass")
+    assert snapshot() == initial
+    git(scratch, "add", "fees.py")
+    assert snapshot() != initial
+    assert snapshot() == r.stamp(r.identity(scratch))

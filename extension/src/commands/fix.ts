@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import {createHash,randomUUID} from "node:crypto";
-import {realpath, readFile} from "node:fs/promises";
+import {realpath, readFile, writeFile} from "node:fs/promises";
+import {ReviewReports,blindSummary,comparisonSummary} from "../reviewReport";
 import * as path from "node:path";
 import {EvidenceView, usageLabel} from "../evidence";
 import {changedRange,checkSource,Follow,Source,describe} from "../sources";
@@ -17,6 +18,7 @@ const summary = (test?: Check) => {
 type Item = {doc:vscode.TextDocument; old:string; change:Change; version:number; savedVersion?:number};
 export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, id = "llm-code-medic") {
     const output = vscode.window.createOutputChannel("Code Medic");
+    const reports=new ReviewReports();
     const previews = new Map<string,string>();
     let undo:Item[] = [];
     let busy = false;
@@ -65,6 +67,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 (total+Math.ceil(total/batchSize))+" 次 pytest，每次限 15 秒。取消后本批结束即停止。\n仅限可信代码。在临时副本以本机权限运行。不改原文件、不调用模型、不包含临时验收样例。"
         },...choices);
         if(!consent || !choices.includes(consent)){return "已取消检查";}
+        const stage=known?.stage;
+        const record=stage && reports.begin(root,stage,"blind");
         const target=consent===quick?batchSize:total;
         const groups:{result:Result;request:object;label:string}[]=[];
         const dirty=()=>vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root);
@@ -83,7 +87,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 const result=await invoke(req);
                 if(!result.probes || result.planId!==planId || result.offset!==done ||
                    result.total!==total || result.probes.length!==end-done || !result.reviewed ||
-                   !result.baselineId || dirty()){
+                   !result.baselineId || (stage && result.reviewed!==stage.token) || dirty()){
                     throw new Error(result.reason??"检查范围或文件发生变化，请重新检查");
                 }
                 if(groups.length && groups[0].result.baselineId!==result.baselineId){
@@ -109,6 +113,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             output.show(true);
             throw error;
         });
+        if(stage && record){record(blindSummary(stage,groups.flatMap(g=>g.result.probes??[]),stopped));}
         const report=(stopped?"已停止 · ":"")+"检查 "+done+"/"+total+" 处，测试未发现 "+missed+
             " 处，无法判断 "+unknown+" 处，未检查 "+(total-done)+" 处 · 耗时 "+elapsed();
         output.appendLine(report);
@@ -256,6 +261,38 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             output.show(true);
             return;
         }
+        if(action==="report"){
+            const current=async()=>{
+                const state=await run(ctx,["replay",root,"--trusted"],JSON.stringify({identity:true}));
+                if(state.status!=="SNAPSHOT"){throw new Error(state.reason??"无法核对暂存快照");}
+                return reports.render(root,state.reviewed);
+            };
+            const body=await current();
+            const preview=vscode.Uri.from({scheme:id,path:"/"+randomUUID()+"/Code-Medic.md"});
+            previews.set(preview.toString(),body);
+            try{
+                await vscode.window.showTextDocument(preview,{preview:false});
+            }catch(error){
+                previews.delete(preview.toString());
+                throw error;
+            }
+            const save="另存为 Markdown";
+            if(await dialogs.showInformationMessage("请核对报告中的相对路径和函数名。仅保存到新的本地文件。",save)!==save){return;}
+            const dest=await dialogs.showSaveDialog({filters:{Markdown:["md"]},saveLabel:"保存审查报告"});
+            if(!dest){return;}
+            if(dest.scheme!=="file" || path.extname(dest.fsPath).toLowerCase()!==".md"){
+                throw new Error("请选择本地 .md 文件");
+            }
+            if(await current()!==body){throw new Error("报告已更新，请重新预览");}
+            try{
+                await writeFile(dest.fsPath,body,{encoding:"utf8",flag:"wx"});
+            }catch(error){
+                if((error as NodeJS.ErrnoException).code==="EEXIST"){throw new Error("文件已存在，请选择新文件名");}
+                throw error;
+            }
+            void dialogs.showInformationMessage("已保存审查报告");
+            return;
+        }
         if(action==="replay"){
             const replay=(request:object)=>run(ctx,["replay",root,"--trusted"],JSON.stringify(request));
             const preview=await replay({preview:true});
@@ -270,6 +307,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 modal:true,detail:root+"\n切换 "+scope.sources.length+" 个实现文件，测试或配置变动 "+scope.suite.length+" 个。请先在输出面板核对分组。两版共用暂存测试和配置，忽略未暂存内容。\n仅限两版都可信的项目。临时副本中最多运行 4 次 pytest，每次限 20 秒，仍可访问本机和网络。不会改写项目或调用模型。"
             },"运行对照");
             if(confirm!=="运行对照"){return;}
+            const record=reports.begin(root,scope,"comparison");
             const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在对照并复测两版代码"},
                 ()=>replay({token:scope.token}));
             if(result.status!=="COMPARED" || !result.assertions || !result.others){
@@ -277,6 +315,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 output.appendLine(reason);
                 throw new Error(reason);
             }
+            record(comparisonSummary(scope,result));
             const summary="旧版测试断言失败、新版通过 "+result.assertions.length+" 项，其他旧版异常 "+result.others.length+
                 " 项，两版均通过 "+result.both+" 项，涉及跳过 "+result.skipped+" 项";
             output.appendLine(summary);
@@ -312,6 +351,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             stage.locations.forEach((site,i)=>output.appendLine("候选 "+(i+1)+" · "+site));
             output.show(true);
             if(!selected.length){
+                if(stage.changed){reports.begin(root,stage,"blind")(blindSummary(stage,[]));}
                 void dialogs.showInformationMessage(stage.changed?"暂存改动中没有支持的条件，未运行测试。详见输出。":"暂无 Git 暂存改动。");
                 return;
             }
@@ -562,7 +602,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw e;
         }finally{busy=false;}
     }
-    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce","relation","staged","replay","clearUsage"]) {
+    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce","relation","staged","replay","report","clearUsage"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;

@@ -113,6 +113,8 @@ def compare(before, after):
 def replay(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise StageError("请先确认可信仓库")
+    if request.get("identity") is True:
+        return {"status": "SNAPSHOT", "reviewed": stamp(identity(root))}
     base, old, new, info = prepare(root)
     if request.get("preview") is True:
         return {"status": "PREVIEW", "replay": info}

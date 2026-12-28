@@ -68,13 +68,16 @@ smoke.run().then(async()=>{
     mock.window.activeTextEditor={document:await mock.workspace.openTextDocument(uri)};
     const ctx={extensionPath:__dirname,subscriptions:[]};
     const inputs=["check","[1,9007199254740993,2]"];
-    let consent;
+    let consent,previewText,saveReport,reportError;
+    mock.window.showTextDocument=async uri=>{previewText=providers.get("reduce-test").provideTextDocumentContent(uri);};
+    const report=()=>mock.commands.executeCommand("reduce-test.report");
     require("./out/commands/fix").register(ctx,{
         showInputBox:async()=>inputs.shift(),
         showQuickPick:async items=>items[0],
         showWarningMessage:async()=>consent,
-        showInformationMessage:async()=>undefined,
-        showErrorMessage:s=>assert.fail(s)
+        showInformationMessage:async()=>saveReport?"另存为 Markdown":undefined,
+        showSaveDialog:async()=>saveReport(),
+        showErrorMessage:s=>{if(reportError){assert.match(s,reportError);reportError=null;}else{assert.fail(s);}}
     },"reduce-test");
     const size=lines.length;
     await mock.commands.executeCommand("reduce-test.reduce");
@@ -119,13 +122,16 @@ smoke.run().then(async()=>{
         {get isCancellationRequested(){return cancelled;}});
     await mock.commands.executeCommand("reduce-test.staged");
     assert.ok(lines.at(-2).startsWith("已停止 · 检查 4/5 处"));
+    await report();
+    assert.match(previewText,/已停止。已检查 4\/5 处，未检查 1 处/);
+    assert.match(previewText,/#5 未检查 · price.py:5/);
     mock.window.withProgress=previous;
     await mock.commands.executeCommand("reduce-test.staged");
     assert.ok(lines.at(-2).includes("检查 5/5 处，测试未发现 1 处，无法判断 0 处，未检查 0 处"));
     assert.ok(lines.at(-3).includes("#5 · price.py:5  >= → >  测试仍通过"));
     assert.match(lines.at(-2),/耗时 \d+\.\d 秒/);
     localGit("-c","user.name=Fixture","-c","user.email=test@example.org","-c","commit.gpgsign=false","commit","-qm","before");
-    fs.writeFileSync(path.join(stageRoot,"price.py"),fees.replace(">= 100","> 99")+"\n");
+    fs.writeFileSync(path.join(stageRoot,"price.py"),fees.replace(">= 100","> 99"));
     fs.writeFileSync(path.join(stageRoot,"test_price.py"),"import price\ndef test_new(): assert price.fee0(99.5)\n");
     localGit("add","price.py","test_price.py");
     consent=undefined;
@@ -135,6 +141,45 @@ smoke.run().then(async()=>{
     await mock.commands.executeCommand("reduce-test.replay");
     assert.ok(lines.at(-2).includes("核对失败断言") && lines.at(-2).includes("test_price.py:2"));
     assert.ok(lines.some(x=>x.includes("新增定义 · test_price.py:2 · test_new")));
+    await report();
+    assert.match(previewText,/测试盲区\n\n未运行或未完成/);
+    assert.match(previewText,/新增定义 · test_price.py:2 · test_new/);
+    assert.doesNotMatch(previewText,/99\.5|::|AssertionError/);
+    consent="运行检查";
+    await mock.commands.executeCommand("reduce-test.staged");
+    const destination=path.join(stageRoot,"report.md");
+    saveReport=()=>file(destination);
+    await report();
+    assert.match(previewText,/已检查 1\/1/);
+    assert.match(previewText,/旧版断言失败、新版通过 1 项/);
+    assert.equal(fs.readFileSync(destination,"utf8"),previewText);
+    reportError=/文件已存在/;
+    await report();
+    assert.equal(reportError,null);
+    saveReport=()=>{localGit("add","report.md");return file(destination+".md");};
+    reportError=/暂存内容已变化/;
+    await report();
+    assert.equal(reportError,null);
+    assert.ok(!fs.existsSync(destination+".md"));
+    reportError=/暂存内容已变化/;
+    await report();
+    assert.equal(reportError,null);
+    saveReport=undefined;
+    const {ReviewReports,comparisonSummary,blindSummary}=require("./out/reviewReport");
+    const cache=new ReviewReports();
+    const scope={base:"abcd",token:"same",sources:["../hidden","ok.py"],suite:[]};
+    const summary=comparisonSummary(scope,{assertions:[{case:"test[secret]",kind:"assertion",origin:"added",
+        site:"C:\\hidden:3",type:"secret"}],others:[],both:0,skipped:1});
+    assert.doesNotMatch(summary,/hidden|secret/);
+    cache.begin("first",scope,"comparison")(summary);
+    assert.throws(()=>cache.render("second",scope.token));
+    cache.begin("first",scope,"comparison");
+    assert.throws(()=>cache.render("first",scope.token));
+    const many=blindSummary({changed:1,notes:[],locations:Array(202).fill("a.py:2")},[{status:"UNKNOWN",seed:["secret"]}]);
+    assert.match(many,/无法判断 1 处/);
+    assert.match(many,/另有 2 条未列出/);
+    assert.doesNotMatch(many,/secret/);
+    console.log("MEDIC_REPORT_OK");
     console.log("MEDIC_ORIGINS_OK");
     console.log("MEDIC_REPLAY_OK");
     console.log("MEDIC_ALL_BATCHES_OK");
