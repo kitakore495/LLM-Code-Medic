@@ -124,6 +124,17 @@ smoke.run().then(async()=>{
     assert.ok(lines.at(-2).includes("检查 5/5 处，测试未发现 1 处，无法判断 0 处，未检查 0 处"));
     assert.ok(lines.at(-3).includes("#5 · price.py:5  >= → >  测试仍通过"));
     assert.match(lines.at(-2),/耗时 \d+\.\d 秒/);
+    localGit("-c","user.name=Fixture","-c","user.email=test@example.org","-c","commit.gpgsign=false","commit","-qm","before");
+    fs.writeFileSync(path.join(stageRoot,"price.py"),fees.replace(">= 100","> 99")+"\n");
+    fs.writeFileSync(path.join(stageRoot,"test_price.py"),"import price\ndef test_new(): assert price.fee0(99.5)\n");
+    localGit("add","price.py","test_price.py");
+    consent=undefined;
+    await mock.commands.executeCommand("reduce-test.replay");
+    assert.ok(lines.at(-1).includes("test_price.py"));
+    consent="运行对照";
+    await mock.commands.executeCommand("reduce-test.replay");
+    assert.ok(lines.at(-2).includes("核对失败断言") && lines.at(-2).includes("test_price.py:2"));
+    console.log("MEDIC_REPLAY_OK");
     console.log("MEDIC_ALL_BATCHES_OK");
     console.log("MEDIC_STAGED_OK");
     folder.uri=file(root);

@@ -75,3 +75,23 @@ $py = '.\.venv\Scripts\python.exe'
 ~~~
 
 摘要按项目和样本组独立统计。first 指首批，extra 指其余批次。未运行的预览只有位置计数。出现 error、aborted 或 UNKNOWN 请单独检查原始记录，不应当作未发现错误。
+
+## v7.17 修复前后对照
+
+使用与扩展相同的 src.replay.replay 路径，在独立临时仓库中预览、确认快照，交替运行暂存版和旧版两轮。每组固定同一份测试和配置。以下是特意选取的机制检查，不能据此推算现实项目的准确率。
+
+| 对照 | 两边均通过 | 涉及跳过 | 仅旧版失败 |
+|---|---:|---:|---|
+| MarkupSafe，修复当时的测试 | 37 | 37 | 无 |
+| MarkupSafe，同一修复加后来测试 | 38 | 39 | test_proxy 在旧实现的 _native.py 第 3 行抛出 AttributeError |
+| more-itertools，[all_equal 迭代次数](https://github.com/more-itertools/more-itertools/commit/35f8e41dc6cad3310d8fbe9a618c121a2b8d379c) | 662 | 1 | test_groupby_calls 在 test_recipes.py 第 176 行断言失败 |
+| more-itertools，[sort_together 新参数](https://github.com/more-itertools/more-itertools/commit/2ff5c5a2df0ba40f4ec44cd91b9ffeef8ae67014) | 661 | 1 | test_strict 在 test_more.py 第 2180 行抛出 TypeError |
+
+第二行是已知旧错误，表现为属性异常。第三行断言约束内部调用次数，不足以说明对外返回值变化。第四行使用了旧接口没有的参数。失败形式只能帮助定位，判断是否防住目标错误仍要看具体需求。未执行的加速扩展路径没有纳入判断。
+
+使用上文已审查的两个克隆，分别运行以下命令。脚本不会改动原克隆，也不需要模型。
+
+~~~powershell
+& $py -m eval.history_control runs/trial/markup --trusted --replay
+& $py -m eval.history_control runs/trial/more --trusted --more
+~~~

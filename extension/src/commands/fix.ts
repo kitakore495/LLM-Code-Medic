@@ -256,6 +256,39 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             output.show(true);
             return;
         }
+        if(action==="replay"){
+            const replay=(request:object)=>run(ctx,["replay",root,"--trusted"],JSON.stringify(request));
+            const preview=await replay({preview:true});
+            const scope=preview.replay;
+            if(!scope){throw new Error(preview.reason??"无法读取暂存区");}
+            const title="测试对照 · "+scope.base+" → 暂存区 "+scope.token.slice(0,10);
+            output.appendLine("\n"+title+" · "+root);
+            output.appendLine("切换实现版本\n"+scope.sources.join("\n"));
+            output.appendLine("固定使用暂存区的测试与配置。相关变动\n"+(scope.suite.join("\n")||"无"));
+            output.show(true);
+            const confirm=await dialogs.showWarningMessage(title,{
+                modal:true,detail:root+"\n切换 "+scope.sources.length+" 个实现文件，测试或配置变动 "+scope.suite.length+" 个。请先在输出面板核对分组。两版共用暂存测试和配置，忽略未暂存内容。\n仅限两版都可信的项目。临时副本中最多运行 4 次 pytest，每次限 20 秒，仍可访问本机和网络。不会改写项目或调用模型。"
+            },"运行对照");
+            if(confirm!=="运行对照"){return;}
+            const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在对照并复测两版代码"},
+                ()=>replay({token:scope.token}));
+            if(result.status!=="COMPARED" || !result.assertions || !result.others){
+                const reason=result.reason??"未能完成对照";
+                output.appendLine(reason);
+                throw new Error(reason);
+            }
+            const summary="旧版测试断言失败、新版通过 "+result.assertions.length+" 项，其他旧版异常 "+result.others.length+
+                " 项，两版均通过 "+result.both+" 项，涉及跳过 "+result.skipped+" 项";
+            output.appendLine(summary);
+            for(const item of [...result.assertions,...result.others]){
+                const label=item.kind==="assertion"?"核对失败断言":item.kind==="interface"?"可能涉及接口或类型变化":
+                    item.kind==="environment"?"可能涉及运行环境":"待核对运行异常";
+                output.appendLine(label+" · "+item.case+" · "+item.type+" · "+item.site);
+            }
+            output.appendLine("请核对失败是否对应目标缺陷。两版都通过也可能是符合预期的重构。");
+            void dialogs.showInformationMessage(summary);
+            return;
+        }
         if(action==="staged"){
             const preview=await run(ctx,["challenge",root,"--trusted"],JSON.stringify({staged:true,preview:true}));
             const stage=preview.stage;
@@ -518,7 +551,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             throw e;
         }finally{busy=false;}
     }
-    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce","relation","staged","clearUsage"]) {
+    for(const action of ["fix","diagnose","symptom","suggest","undo","challenge","reduce","relation","staged","replay","clearUsage"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id+"."+action,async(uri?:vscode.Uri)=>{
             if(busy) {return;}
             busy=true;

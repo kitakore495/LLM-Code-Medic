@@ -57,7 +57,10 @@ export function comparisonLabel(c?:Comparison) {
     if(c.at_output_limit){items.push("达到输出上限，请检查补丁是否完整");}
     return items.join(" · ");
 }
+type ReplayCase={case:string;kind:string;type:string;site:string};
 export interface Result {
+    replay?:{token:string;base:string;sources:string[];suite:string[]};
+    assertions?:ReplayCase[];others?:ReplayCase[];both?:number;skipped?:number;
     cost?:{currency:string;range:PriceRange;cache_unknown:boolean;as_of:string}|null;
     meter?: {known:number;missing:number;limit:number|null;over:boolean|null};
     reduction?: {original:number; value:string|unknown[]; valueJson:string; calls:number;
@@ -88,7 +91,7 @@ export function run(ctx: vscode.ExtensionContext, args: string[], error: string,
     return new Promise((resolve, reject) => {
         const interactive=args.includes("--confirm-tokens");
         if(interactive && !approve){reject(new Error("缺少预算确认回调"));return;}
-        const proc = spawn(python, ["-X","utf8","-m",["propose","verify"].includes(args[0])?"src.edit":args[0]==="challenge"?"src.challenge":args[0]==="reduce"?"src.reduce":args[0]==="amplify"?"src.amplify":"src.main", ...args, "--stdin"], {
+        const proc = spawn(python, ["-X","utf8","-m",["propose","verify"].includes(args[0])?"src.edit":args[0]==="replay"?"src.replay":args[0]==="challenge"?"src.challenge":args[0]==="reduce"?"src.reduce":args[0]==="amplify"?"src.amplify":"src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage?330000:150000
         });
         let output = "", log = "";

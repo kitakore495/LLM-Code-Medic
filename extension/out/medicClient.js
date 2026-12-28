@@ -65,7 +65,7 @@ function run(ctx, args, error, onStage, approve) {
             reject(new Error("缺少预算确认回调"));
             return;
         }
-        const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", ["propose", "verify"].includes(args[0]) ? "src.edit" : args[0] === "challenge" ? "src.challenge" : args[0] === "reduce" ? "src.reduce" : args[0] === "amplify" ? "src.amplify" : "src.main", ...args, "--stdin"], {
+        const proc = (0, node_child_process_1.spawn)(python, ["-X", "utf8", "-m", ["propose", "verify"].includes(args[0]) ? "src.edit" : args[0] === "replay" ? "src.replay" : args[0] === "challenge" ? "src.challenge" : args[0] === "reduce" ? "src.reduce" : args[0] === "amplify" ? "src.amplify" : "src.main", ...args, "--stdin"], {
             cwd: engine, windowsHide: true, timeout: onStage ? 330000 : 150000
         });
         let output = "", log = "";

@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.16.0");
+    assert.equal(extension?.packageJSON.version,"7.17.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.16","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.17","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -95,6 +95,16 @@ exports.run=async()=>{
         assert.equal(tail.probes[0].line,5);
         console.log("MEDIC_BATCH_INSTALLED_OK");
         assert.equal((await staged({token:preview.stage.token})).probes[0].status,"CAUGHT");
+        assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic.replay"));
+        git("-c","user.name=Fixture","-c","user.email=test@example.org","-c","commit.gpgsign=false","commit","-qm","before");
+        io.writeFileSync(path.join(gitRoot,"sample.py"),"def fee(x): return x >= 99\n");
+        io.writeFileSync(path.join(gitRoot,"test_sample.py"),"from sample import fee\ndef test_boundary(): assert fee(99)");
+        git("add","sample.py","test_sample.py");
+        const replay=(data)=>run(client,["replay",gitRoot,"--trusted"],JSON.stringify(data));
+        const scope=await replay({preview:true});
+        const compared=await replay({token:scope.replay.token});
+        assert.equal(compared.assertions[0].site,"test_sample.py:2");
+        console.log("MEDIC_REPLAY_INSTALLED_OK");
         console.log("MEDIC_STAGED_INSTALLED_OK");
         console.log("MEDIC_RELATION_INSTALLED_OK");
         console.log("MEDIC_REDUCE_OK",JSON.stringify(reduced));

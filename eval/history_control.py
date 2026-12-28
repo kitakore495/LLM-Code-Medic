@@ -49,8 +49,48 @@ def control(repo):
     return rows
 
 
+def replay_control(repo):
+    """Use the production staging path on the same two upstream test suites."""
+    from src.replay import replay
+
+    base = git(repo, "rev-parse", FIX + "^").decode().strip()
+    rows = {}
+    for label, tip in (("contemporary", FIX), ("later", TESTS)):
+        with TemporaryDirectory(prefix="medic-replay-") as tmp:
+            root = Path(tmp)
+            stage(repo, root, base, tip)
+            plan = replay(root, {"preview": True}, trusted=True)["replay"]
+            if plan["sources"] != ["src/markupsafe/__init__.py"]:
+                raise ValueError("Unexpected implementation changes")
+            rows[label] = replay(root, {"token": plan["token"]}, trusted=True)
+    return rows
+
+
+def more_control(repo):
+    """One implementation-detail assertion and one incompatible API addition."""
+    from src.replay import replay
+
+    rows = {}
+    for name, tip in [
+        ("iteration", "35f8e41dc6cad3310d8fbe9a618c121a2b8d379c"),
+        ("new_parameter", "2ff5c5a2df0ba40f4ec44cd91b9ffeef8ae67014"),
+    ]:
+        base = git(repo, "rev-parse", tip + "^").decode().strip()
+        with TemporaryDirectory(prefix="medic-replay-") as tmp:
+            root = Path(tmp)
+            stage(repo, root, base, tip)
+            plan = replay(root, {"preview": True}, trusted=True)["replay"]
+            rows[name] = replay(root, {"token": plan["token"]}, trusted=True)
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repo", type=Path)
     parser.add_argument("--trusted", action="store_true", required=True)
-    print(json.dumps(control(parser.parse_args().repo.resolve())))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--replay", action="store_true")
+    mode.add_argument("--more", action="store_true")
+    args = parser.parse_args()
+    run = more_control if args.more else replay_control if args.replay else control
+    print(json.dumps(run(args.repo.resolve())))

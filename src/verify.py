@@ -14,7 +14,7 @@ def snapshot_id(files):
     return sha256(repr(sorted(files.items())).encode()).hexdigest()
 
 
-def run_tests(files, timeout=30, *, test_file=None):
+def run_tests(files, timeout=30, *, test_file=None, evidence=False):
     with tempfile.TemporaryDirectory(prefix="medic-") as tmp:
         base = Path(tmp)
         root = base / "repo"
@@ -40,14 +40,16 @@ def run_tests(files, timeout=30, *, test_file=None):
             HOME=tmp,
             USERPROFILE=tmp,
         )
+        runner = ["-m", "pytest"]
+        if evidence:
+            runner = ["-c", Path(__file__).with_name("_replay_worker.py").read_text("utf8")]
         start = monotonic()
         with (base / "trace").open("w+b") as log:
             try:
                 proc = subprocess.run(
                     [
                         sys.executable,
-                        "-m",
-                        "pytest",
+                        *runner,
                         "-q",
                         "--tb=short",
                         "--junitxml",
@@ -85,6 +87,13 @@ def run_tests(files, timeout=30, *, test_file=None):
                     "passed",
                 )
                 result["cases"][key] = status
+                if evidence and status == "failure":
+                    props = {
+                        p.get("name"): p.get("value") for p in case.findall("properties/property")
+                    }
+                    result.setdefault("details", {})[key] = {
+                        field: props.get("medic." + field) for field in ("kind", "class", "site")
+                    }
                 if status == "error":
                     result["error"] = "fixture_error"
         except (OSError, ElementTree.ParseError, ValueError):
