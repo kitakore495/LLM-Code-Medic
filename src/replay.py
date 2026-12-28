@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from .origins import attribute
 from .staged import StageError, git, identity, read_files, stamp
 from .verify import run_tests
 
@@ -44,6 +45,7 @@ def prepare(root):
     if state != identity(root):
         raise StageError("暂存区或基准已变化，请重新预览")
     return (
+        base,
         old,
         new,
         {
@@ -111,7 +113,7 @@ def compare(before, after):
 def replay(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise StageError("请先确认可信仓库")
-    old, new, info = prepare(root)
+    base, old, new, info = prepare(root)
     if request.get("preview") is True:
         return {"status": "PREVIEW", "replay": info}
     if request.get("token") != info["token"]:
@@ -127,11 +129,21 @@ def replay(root, request, *, trusted=False):
         ):
             raise StageError("暂存版的测试未通过或全部跳过，请先检查测试")
         if label in results and any(
-            result.get(k) != results[label].get(k) for k in ("cases", "details")
+            result.get(k) != results[label].get(k) for k in ("cases", "details", "origins")
         ):
             raise StageError(label + " · 两次运行结果不稳定，无法确认")
         results[label] = result
-    return compare(results["旧版"], results["暂存版"])
+    before, after = results["旧版"], results["暂存版"]
+    report = compare(before, after)
+    if before.get("origins", {}) != after.get("origins", {}):
+        raise StageError("两版测试来源不一致，请检查动态收集或导入路径")
+    return attribute(
+        report,
+        {k: v for k, v in base.items() if suite_path(k)},
+        {k: v for k, v in new.items() if suite_path(k)},
+        before,
+        after,
+    )
 
 
 if __name__ == "__main__":

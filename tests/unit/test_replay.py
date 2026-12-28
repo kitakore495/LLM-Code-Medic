@@ -128,3 +128,96 @@ def test_unittest_and_missing_module():
         {"test_t.py": "from unavailable_medic_module_717 import thing"}, evidence=True
     )
     assert missing["error"] == "collection_or_environment"
+
+
+def test_mixed_replay(scratch):
+    git(scratch, "init", "-q", "--template=")
+    save(scratch, "fees.py", "def fee(x): return x > 100\n")
+    old = """import pytest, fees
+def helper(): return 120
+
+def test_indirect(): assert fees.fee(helper())
+
+@pytest.mark.parametrize("amount", [120])
+def test_price(amount): assert fees.fee(amount)
+
+class TestA:
+    def test_limit(self): assert fees.fee(120)
+"""
+    save(scratch, "test_mixed.py", old)
+    git(
+        scratch,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=test@example.org",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        "before",
+    )
+    save(scratch, "fees.py", "def fee(x): return x >= 100\n")
+    save(
+        scratch,
+        "test_mixed.py",
+        "# shifted\n"
+        + old.replace("return 120", "return 100").replace("[120]", "[120,100]")
+        + "\nclass TestB:\n    def test_limit(self): assert fees.fee(100)\n",
+    )
+    plan = r.replay(scratch, {"preview": True}, trusted=True)
+    report = r.replay(scratch, plan["replay"], trusted=True)
+    assert report["unmapped"] == 0
+    assert report["both"] == 2
+    assert len(report["assertions"]) == 3
+    defs = {x["name"]: x for x in report["definitions"]}
+    assert set(defs) == {"test_price", "TestB.test_limit", "test_indirect"}
+    assert defs["test_price"]["origin"] == "modified"
+    assert defs["test_price"]["assertions"] == defs["test_price"]["both"] == 1
+    assert defs["test_indirect"]["origin"] == "unchanged"
+    assert defs["TestB.test_limit"]["origin"] == "added"
+    assert {x["origin"] for x in report["assertions"]} == {"added", "modified", "unchanged"}
+
+
+def test_ambiguous_and_unmapped_definitions():
+    from src.origins import source_map
+
+    path = "test_x.py"
+
+    def match(before, after, name="test_x", line=1):
+        return source_map(
+            {path: before}, {path: after}, {"c": {"path": path, "name": name, "line": line}}
+        )
+
+    source = "def test_x(): pass\n"
+    assert match(source, "# note\n" + source, line=2)["c"][-1] == "unchanged"
+    assert not match(source * 2, source)
+    assert not match(source, source * 2)
+    assert not match("not python !", source)
+    assert not match("", source, line=10)
+    assert not match("", source, name="factory.<locals>.other")
+
+
+def test_origin_drift(scratch, monkeypatch):
+    info = init(scratch)
+    a = {"cases": {"t": "passed"}, "exit": 0}
+    b = a | {"origins": {"t": {"name": "test_x", "line": 1, "path": "test_x.py"}}}
+    monkeypatch.setattr(r, "run_tests", Mock(side_effect=[a, b, a, b]))
+    with pytest.raises(ValueError, match="来源不一致"):
+        r.replay(scratch, info, trusted=True)
+
+
+def test_failing_old_definition_and_unmapped_are_not_new():
+    from src.origins import attribute
+
+    old = {"cases": {"a": "failure", "dynamic": "failure"}}
+    new = {
+        "cases": {"a": "passed", "dynamic": "passed"},
+        "origins": {"a": {"path": "tests/test_x.py", "name": "test_a", "line": 1}},
+    }
+    code = {"tests/test_x.py": "def test_a(): pass\n"}
+    out = attribute(
+        {"assertions": [{"case": "a"}, {"case": "dynamic"}], "others": []}, code, code, old, new
+    )
+    assert [x["origin"] for x in out["assertions"]] == ["unchanged", "unknown"]
+    assert out["unmapped"] == 1 and len(out["definitions"]) == 1

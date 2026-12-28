@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"7.17.0");
+    assert.equal(extension?.packageJSON.version,"7.18.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"7.17","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"7.18","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -104,6 +104,10 @@ exports.run=async()=>{
         const scope=await replay({preview:true});
         const compared=await replay({token:scope.replay.token});
         assert.equal(compared.assertions[0].site,"test_sample.py:2");
+        assert.equal(compared.assertions[0].origin,"added");
+        assert.equal(compared.definitions[0].name,"test_boundary");
+        assert.equal(compared.definitions[0].line,2);
+        console.log("MEDIC_ORIGINS_INSTALLED_OK");
         console.log("MEDIC_REPLAY_INSTALLED_OK");
         console.log("MEDIC_STAGED_INSTALLED_OK");
         console.log("MEDIC_RELATION_INSTALLED_OK");

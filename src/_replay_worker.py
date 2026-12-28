@@ -1,5 +1,7 @@
 """Run as python -c in the temporary repo. Export failure kinds, never exception text."""
 
+import inspect
+import json
 import sys
 import unittest.case
 from pathlib import Path
@@ -8,6 +10,25 @@ import pytest
 
 
 class Evidence:
+    def pytest_collection_modifyitems(self, items):
+        root = Path.cwd()
+        for item in items:
+            if not isinstance(item, pytest.Function):
+                continue
+            try:
+                code = inspect.unwrap(item.obj).__code__
+                path = Path(code.co_filename).resolve()
+                if path != item.path.resolve() or not path.is_relative_to(root):
+                    continue
+                origin = {
+                    "name": code.co_qualname,
+                    "path": path.relative_to(root).as_posix(),
+                    "line": code.co_firstlineno,
+                }
+                item.user_properties.append(("medic.origin", json.dumps(origin)))
+            except (ValueError, TypeError, OSError, AttributeError, RuntimeError):
+                continue
+
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_makereport(self, item, call):
         # pytest's unittest adapter populates call.excinfo during the hook.

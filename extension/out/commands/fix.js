@@ -368,10 +368,21 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const summary = "旧版测试断言失败、新版通过 " + result.assertions.length + " 项，其他旧版异常 " + result.others.length +
                 " 项，两版均通过 " + result.both + " 项，涉及跳过 " + result.skipped + " 项";
             output.appendLine(summary);
+            const labels = { added: "新增定义", modified: "修改定义", unchanged: "定义未改", unknown: "来源不明" };
+            if (result.definitions) {
+                const changes = result.definitions.filter(d => d.origin !== "unchanged");
+                const signals = changes.filter(d => d.assertions > 0);
+                output.appendLine("已收集的新增或修改测试函数 " + changes.length + " 个，其中 " + signals.length + " 个有仅旧版失败的测试断言。无法定位的用例 " + result.unmapped + " 项。");
+                for (const d of result.definitions) {
+                    output.appendLine(labels[d.origin] + " · " + d.path + ":" + d.line + " · " + d.name +
+                        " · 旧版断言失败 " + d.assertions + "，其他异常 " + d.others + "，均通过 " + d.both + "，跳过 " + d.skipped);
+                }
+                output.appendLine("按函数定义比较，含装饰器。共享辅助函数和夹具的变化可能影响原有测试。");
+            }
             for (const item of [...result.assertions, ...result.others]) {
                 const label = item.kind === "assertion" ? "核对失败断言" : item.kind === "interface" ? "可能涉及接口或类型变化" :
                     item.kind === "environment" ? "可能涉及运行环境" : "待核对运行异常";
-                output.appendLine(label + " · " + item.case + " · " + item.type + " · " + item.site);
+                output.appendLine((labels[item.origin] ?? "来源不明") + " · " + label + " · " + item.case + " · " + item.type + " · " + item.site);
             }
             output.appendLine("请核对失败是否对应目标缺陷。两版都通过也可能是符合预期的重构。");
             void dialogs.showInformationMessage(summary);

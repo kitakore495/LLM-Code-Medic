@@ -57,9 +57,12 @@ export function comparisonLabel(c?:Comparison) {
     if(c.at_output_limit){items.push("达到输出上限，请检查补丁是否完整");}
     return items.join(" · ");
 }
-type ReplayCase={case:string;kind:string;type:string;site:string};
+type Origin="added"|"modified"|"unchanged"|"unknown";
+type ReplayCase={origin:Origin;case:string;kind:string;type:string;site:string};
 export interface Result {
     replay?:{token:string;base:string;sources:string[];suite:string[]};
+    definitions?:{path:string;line:number;name:string;origin:Origin;assertions:number;others:number;both:number;skipped:number}[];
+    unmapped?:number;
     assertions?:ReplayCase[];others?:ReplayCase[];both?:number;skipped?:number;
     cost?:{currency:string;range:PriceRange;cache_unknown:boolean;as_of:string}|null;
     meter?: {known:number;missing:number;limit:number|null;over:boolean|null};

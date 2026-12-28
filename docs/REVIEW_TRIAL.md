@@ -95,3 +95,18 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -m eval.history_control runs/trial/markup --trusted --replay
 & $py -m eval.history_control runs/trial/more --trusted --more
 ~~~
+
+## v7.18 定位到具体测试函数
+
+用上节两条命令重新运行同样四组历史对照，在 JSON 中核对 definitions、unmapped 和每个旧版失败的 origin。下表中的行号取自本次暂存测试定义，失败位置取自运行时调用栈。
+
+| 样本 | 观察到的新增定义 | 运行结果 |
+|---|---|---|
+| MarkupSafe 修复当时 | 无 | 37 项两版通过，37 项涉及跳过 |
+| MarkupSafe 后来补测 | tests/test_escape.py 的 test_proxy 第 50 行、test_subclass 第 64 行 | 前者在旧实现抛出属性异常，后者在两版均通过。各有一项加速扩展用例跳过 |
+| more-itertools 迭代次数 | tests/test_recipes.py 的 AllEqualTests.test_groupby_calls 第 163 行 | 第 176 行断言仅旧版失败 |
+| more-itertools 新参数 | tests/test_more.py 的 SortTogetherTest.test_strict 第 2176 行 | 旧版不接受该参数，第 2180 行触发 TypeError |
+
+四组均没有无法定位的用例。这是对已知案例的回放，没有逐个手工核验所有未改动定义，不能据此推算定位准确率。工具不根据失败形式认定业务缺陷。
+
+另有人工构造的混合对照，见 tests/unit/test_replay.py 的 test_mixed_replay。测试文件里同时有新增方法、只修改了参数装饰器的函数、仅因辅助函数变化而使用不同输入的原有函数，以及另一个类里的同名方法。新增方法与修改定义各有一项旧版失败，原有函数也有一项。修改定义的另一组参数仍在两版通过。文件级别标注会丢失这些区别。

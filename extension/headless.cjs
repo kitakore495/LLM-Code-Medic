@@ -134,6 +134,8 @@ smoke.run().then(async()=>{
     consent="运行对照";
     await mock.commands.executeCommand("reduce-test.replay");
     assert.ok(lines.at(-2).includes("核对失败断言") && lines.at(-2).includes("test_price.py:2"));
+    assert.ok(lines.some(x=>x.includes("新增定义 · test_price.py:2 · test_new")));
+    console.log("MEDIC_ORIGINS_OK");
     console.log("MEDIC_REPLAY_OK");
     console.log("MEDIC_ALL_BATCHES_OK");
     console.log("MEDIC_STAGED_OK");

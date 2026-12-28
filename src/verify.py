@@ -1,5 +1,6 @@
 """Only for trusted projects. Temp directories are not security sandboxes."""
 
+import json
 import os
 import subprocess
 import sys
@@ -87,13 +88,24 @@ def run_tests(files, timeout=30, *, test_file=None, evidence=False):
                     "passed",
                 )
                 result["cases"][key] = status
-                if evidence and status == "failure":
+                if evidence:
                     props = {
                         p.get("name"): p.get("value") for p in case.findall("properties/property")
                     }
-                    result.setdefault("details", {})[key] = {
-                        field: props.get("medic." + field) for field in ("kind", "class", "site")
-                    }
+                    if "medic.origin" in props:
+                        origin = json.loads(props["medic.origin"] or "null")
+                        if (
+                            isinstance(origin, dict)
+                            and isinstance(origin.get("path"), str)
+                            and isinstance(origin.get("name"), str)
+                            and type(origin.get("line")) is int
+                        ):
+                            result.setdefault("origins", {})[key] = origin
+                    if status == "failure":
+                        result.setdefault("details", {})[key] = {
+                            field: props.get("medic." + field)
+                            for field in ("kind", "class", "site")
+                        }
                 if status == "error":
                     result["error"] = "fixture_error"
         except (OSError, ElementTree.ParseError, ValueError):
