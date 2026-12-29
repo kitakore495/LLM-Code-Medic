@@ -105,15 +105,42 @@ export async function openSource(s:Citation){
     });
 }
 
+// Use bounded local identifiers only. No selection text or absolute path is added to the prompt.
+export function editorHints(root:string,editor=vscode.window.activeTextEditor){
+    if(!editor){return [];}
+    const doc=editor.document;
+    if(doc.uri.scheme!=="file" || !doc.uri.fsPath.endsWith(".py") || doc.isDirty ||
+       vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath!==root){return [];}
+    const selection=editor.selection;
+    const terms=new Set<string>();
+    const add=(word:string)=>{
+        if(/^[A-Za-z_]\w{2,63}$/.test(word) && !/^(def|self|class|return|import|from|True|False|None|and|not|for|with|else)$/.test(word)){
+            terms.add(word);
+        }
+    };
+    if(!selection.isEmpty && doc.offsetAt(selection.end)-doc.offsetAt(selection.start)<=1000){
+        for(const word of doc.getText(selection).match(/[A-Za-z_]\w*(?=\s*\()/g)??[]){add(word);}
+    }
+    const line=selection.start.line;
+    for(let i=line;i>=Math.max(0,line-60);i--){
+        const match=doc.lineAt(i).text.match(/^\s*(?:async\s+)?(?:def|class)\s+(\w+)/);
+        if(match){add(match[1]);break;}
+    }
+    const filename=doc.uri.fsPath.split(/[\\/]/).pop()!.slice(0,-3);
+    if(filename!=="__init__"){add(filename);}
+    return [...terms].slice(0,6);
+}
+
 export class SourceSearch {
     private worker:DiagnosticWorker;
     private serial=0;
     choices:string[]=[];
     limited=false;
+    hints:string[]=[];
     constructor(ctx:vscode.ExtensionContext){this.worker=new DiagnosticWorker(ctx);}
     dispose(){this.worker.dispose();}
-    async lookup(query:string,signal:AbortSignal,follow?:Follow):Promise<Source[]>{
-        this.choices=[];this.limited=false;
+    async lookup(query:string,signal:AbortSignal,follow?:Follow,contextual=false):Promise<Source[]>{
+        this.choices=[];this.limited=false;this.hints=[];
         if(!vscode.workspace.isTrusted){throw new Error("请先信任工作区");}
         const folders=vscode.workspace.workspaceFolders?.filter(f=>f.uri.scheme==="file")??[];
         if(!folders.length){throw new Error("请打开本地 Python 工作区");}
@@ -121,6 +148,10 @@ export class SourceSearch {
         if(!root || root.uri.scheme!=="file" || signal.aborted){return [];}
         if(vscode.workspace.textDocuments.some(d=>d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===root.uri.fsPath)){
             throw new Error("请保存工作区修改后再检索");
+        }
+        if(contextual && !follow){
+            this.hints=editorHints(root.uri.fsPath);
+            query=[...this.hints,query].join(" ").slice(0,3000);
         }
         const budget=Math.min(6000,vscode.workspace.getConfiguration("codeMedic",root.uri).get<number>("contextChars",6000));
         const stop=()=>this.worker.dispose();

@@ -99,7 +99,16 @@ window.addEventListener("message",({data:s})=>{
     preview(s.sources,s.choices);
     el("follow").hidden=!s.follow;
     el("follow").title="重新读取上次应用的文件，替换当前片段 "+(s.follow??[]).join("、");
-    el("design").textContent=s.sources.length||s.removed?"生成修改":"为修改检索";
+    el("mode").value=s.mode;
+    const chat=s.mode==="chat",edit=s.mode==="edit",local=s.mode==="local";
+    const ready=s.prepared && !local;
+    el("phase").textContent=s.busy?(s.searching?"本地检索中":s.editing?"处理修改中":"正在处理"):
+        chat?"不自动检索":local?"仅本机":ready?"2/2 核对片段":"1/2 描述任务";
+    el("hints").textContent=s.hints.length?"本地线索 · "+s.hints.join(" · "):"";
+    el("ask").textContent=chat?"发送 ↵":local?"本地定位 ↵":!ready?"查找代码 ↵":edit?"生成修改 ↵":"确认提问 ↵";
+    el("contract").hidden=!edit;
+    el("keywords").hidden=el("lookup").hidden=chat;
+    el("attach").hidden=edit||local;
     if(s.busy && !s.searching && !s.editing){live=entry("Code Medic",s.partial,"assistant");}
     el("provider").value=s.provider;
     el("status").textContent=s.status;
@@ -114,24 +123,30 @@ window.addEventListener("message",({data:s})=>{
     if(draft.value!==s.draft){draft.value=s.draft;}
     if(el("checks").value!==s.checks){el("checks").value=s.checks;}
     el("clear").disabled=s.editing;
-    for(const id of ["follow","design","checks","keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
-    if(s.removed&&!s.sources.length){el("design").disabled=true;}
+    for(const id of ["follow","mode","checks","keywords","draft","provider","attach","remove","lookup"]){el(id).disabled=s.busy;}
+
     for(const button of document.querySelectorAll("section button,article button")){button.disabled=s.busy;}
     el("stop").hidden=!s.busy||s.editing;
     el("ask").hidden=s.busy;
     refresh();
     thread.scrollTop=thread.scrollHeight;
 });
-for(const id of ["follow","design","attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
+for(const id of ["follow","attach","clear","remove","stop"]){el(id).onclick=()=>send(id);}
 el("provider").onchange=e=>send("provider",{value:e.target.value});
 el("checks").oninput=e=>send("checks",{text:e.target.value});
-el("keywords").oninput=e=>send("keywords",{text:e.target.value});
+el("keywords").oninput=e=>{
+    if(["repo","edit"].includes(el("mode").value)){
+        el("ask").textContent="查找代码 ↵";el("phase").textContent="1/2 描述任务";
+    }
+    send("keywords",{text:e.target.value});
+};
 el("keywords").onkeydown=e=>{
     if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){e.preventDefault();el("lookup").click();}
 };
 el("lookup").onclick=()=>send("lookup",{text:draft.value});
-el("ask").onclick=()=>send("ask",{text:draft.value});
-draft.oninput=()=>{refresh();send("draft",{text:draft.value});};
+el("mode").onchange=e=>send("mode",{value:e.target.value});
+el("ask").onclick=()=>send("task",{text:draft.value});
+draft.oninput=()=>{if(["repo","edit"].includes(el("mode").value)){el("ask").textContent="查找代码 ↵";el("phase").textContent="1/2 描述任务";}refresh();send("draft",{text:draft.value});};
 draft.onkeydown=e=>{
     if(e.key==="Enter" && !e.shiftKey && !e.isComposing && e.keyCode!==229){
         e.preventDefault();el("ask").click();

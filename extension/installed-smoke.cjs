@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"8.0.0");
+    assert.equal(extension?.packageJSON.version,"8.1.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"8.0","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"8.1","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -30,6 +30,41 @@ exports.run=async()=>{
     const client={extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production};
     const worker=new DiagnosticWorker({extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production});
     try{
+        const {Chat}=require(path.join(location,"chat"));
+        const requests=[],edits=[];
+        const chat=new Chat(client,async(_,request,_signal,delta)=>{
+            requests.push(request);delta("ok");return "mock";
+        },async()=>true,async(task,sources)=>{edits.push({task,sources});return "preview";});
+        try{
+            const editor=await vscode.window.showTextDocument(vscode.Uri.file(path.join(root,"shop","fees.py")));
+            editor.selection=new vscode.Selection(0,0,0,25);
+            const task=text=>chat.receive({type:"task",text});
+            const mode=value=>chat.receive({type:"mode",value});
+            await task("解释运费");
+            assert.ok(chat.search.hints.includes("shipping_fee"));
+            assert.ok(chat.sources.some(s=>s.path==="shop/fees.py"),chat.note);
+            assert.equal(requests.length,0);
+            await task("换一个问题");
+            assert.equal(requests.length,0);
+            await task("换一个问题");
+            assert.equal(requests.length,1);
+            await mode("local");
+            await task("定位运费");await task("定位运费");
+            assert.equal(requests.length,1);
+            await mode("edit");
+            await task("调整免邮门槛");
+            assert.equal(edits.length,0);
+            await task("调整免邮门槛");
+            assert.equal(edits.length,1);
+            assert.ok(edits[0].sources.some(s=>s.path==="shop/fees.py"));
+            await chat.receive({type:"discard"});
+            await task("调整免邮门槛");
+            assert.equal(chat.sources.length,0);
+            await mode("chat");
+            await task("普通问题");
+            assert.equal(requests.at(-1).messages.at(-1).content,"普通问题");
+            console.log("MEDIC_TASK_INSTALLED_OK");
+        }finally{chat.dispose();}
         const checkout=path.join(root,"..","budget-sample");
         require("node:fs").cpSync(path.resolve(__dirname,"../examples/checkout"),checkout,{recursive:true,errorOnExist:true,force:false});
         const budgetResult=await run(client,["repair",checkout,"--provider","gemini","--trusted","--usage-history","--confirm-tokens","--focus","shop/rates.py"],
