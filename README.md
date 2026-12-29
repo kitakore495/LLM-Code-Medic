@@ -1,4 +1,6 @@
-# LLM Code Medic · V8.3
+# LLM Code Medic · V8.4
+
+**调用图什么时候有帮助？** 在四个外部 Python 包的 16 道题上，给定正确入口、预算 3000 字符时，找齐全部目标函数的题数从 1 增至 8。只给英文问题时，两组均为 0。建议先用「本地定位」核对入口。[外部检索评估与复现](docs/EXTERNAL_RETRIEVAL.md)
 
 **只知道入口函数名？** 在「问仓库」「改代码」或「本地定位」里检索 shipping_label 等函数名，预览会尝试在字符预算内补齐调用链，并标出选入理由。可以关闭 codeMedic.graphContext。[如何使用](extension/README.md#调用图检索) · [对照实验与局限](docs/GRAPH_CONTEXT.md)
 
