@@ -18,7 +18,15 @@ _index = RepositoryIndex()
 
 
 def locate(
-    files, error, variant, focus, budget=DEFAULT_BUDGET, *, include_imports=False, exact=False
+    files,
+    error,
+    variant,
+    focus,
+    budget=DEFAULT_BUDGET,
+    *,
+    include_imports=False,
+    exact=False,
+    graph_hops=0,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -32,6 +40,7 @@ def locate(
             description=variant == "symptom",
             include_imports=include_imports,
             exact=exact,
+            graph_hops=graph_hops,
         )
     else:
         rows = rank(files, error, variant, focus)

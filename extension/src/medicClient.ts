@@ -12,7 +12,7 @@ export interface Check { snapshot?:string; cases: Record<string, string>; }
 export interface Excerpt {
     references?:{kind:"definition"|"caller";name:string;via:string;at:number;path:string;line:number;sha:string}[];
     graphSnapshot?:string;
-    symbols?:{name:string;complete:boolean;line:number}[];
+    symbols?:{name:string;complete:boolean;line:number;route?:string}[];
     reads?:number[];
     calls?:{path:string;line:number;at:number}[];
     path:string; start:number; end:number; sha:string; text:string; match:string; imports:string[];

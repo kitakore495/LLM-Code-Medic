@@ -10,16 +10,25 @@ from .verify import snapshot_id
 from .workspace import SECRET, digest, editable, snapshot
 
 
-def chat_context(root, query, budget, *, exact=True):
+def chat_context(root, query, budget, *, exact=True, graph_hops=0):
     """Private editor preview only. Normal diagnosis never returns source text."""
     if not query.strip() or not 1 <= budget <= 6000:
         raise ValueError("请输入检索词，代码预算为 1 到 6000 字符")
-    return preview(snapshot(root), query, budget, exact=exact)
+    return preview(snapshot(root), query, budget, exact=exact, graph_hops=graph_hops)
 
 
-def preview(files, query, budget, *, exact):
+def preview(files, query, budget, *, exact, graph_hops=0):
     """Build the editor preview against one immutable snapshot."""
-    info, blocks = locate(files, query, "symptom", "", budget, include_imports=True, exact=exact)
+    info, blocks = locate(
+        files,
+        query,
+        "symptom",
+        "",
+        budget,
+        include_imports=True,
+        exact=exact,
+        graph_hops=graph_hops,
+    )
     # Give each leading file a slot before returning secondary ranges.
     selected = []
     remaining = []
@@ -34,6 +43,7 @@ def preview(files, query, budget, *, exact):
             symbols = [
                 {
                     "name": s["name"],
+                    **({"route": s["route"]} if "route" in s else {}),
                     "line": s["line"],
                     "complete": block["start"] <= s["start"] and block["end"] >= s["end"],
                 }
@@ -47,12 +57,17 @@ def preview(files, query, budget, *, exact):
                     "match": row["match"] if i == 0 else "",
                     "symbols": symbols,
                     "references": [
-                        ref for ref in row["references"]
+                        ref
+                        for ref in row["references"]
                         if block["start"] <= ref["at"] <= block["end"]
                     ][:12],
                 }
             )
-    sources = (selected + remaining)[:12]
+    sources = selected + remaining
+    if info["index"].get("routes") and len(sources) > 12:
+        # Never trim a selected intermediate hop ahead of a non-symbol window.
+        sources.sort(key=lambda item: not bool(item["symbols"]))
+    sources = sources[:12]
     paths = {s["path"] for s in sources}
     imports = {r["path"]: r["imports"] for r in info["ranking"]}
     for s in sources:
@@ -157,6 +172,8 @@ def handle(line):
             return trace(snapshot(root), query["entry"], budget)
         if variant == "follow":
             return follow_context(root, query["refs"], budget)
+        if variant == "graph_context":
+            return chat_context(root, error[:3000], budget, graph_hops=2)
         if variant == "context":
             return chat_context(root, error[:3000], budget)
         if variant not in ("focused", "symptom"):

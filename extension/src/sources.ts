@@ -153,11 +153,13 @@ export class SourceSearch {
             this.hints=editorHints(root.uri.fsPath);
             query=[...this.hints,query].join(" ").slice(0,3000);
         }
-        const budget=Math.min(6000,vscode.workspace.getConfiguration("codeMedic",root.uri).get<number>("contextChars",6000));
+        const config=vscode.workspace.getConfiguration("codeMedic",root.uri);
+        const budget=Math.min(6000,config.get<number>("contextChars",6000));
+        const search=config.get<boolean>("graphContext",true)?"graph_context":"context";
         const stop=()=>this.worker.dispose();
         signal.addEventListener("abort",stop,{once:true});
         try{
-            const result=await this.worker.query(root.uri.fsPath,"",query,budget,follow?.entry?"trace":follow?"follow":"context",follow?.refs,follow?.entry);
+            const result=await this.worker.query(root.uri.fsPath,"",query,budget,follow?.entry?"trace":follow?"follow":search,follow?.refs,follow?.entry);
             if(result.status==="ERROR"){throw new Error(result.reason||"检索失败");}
             if(!signal.aborted){this.choices=result.index?.choices??[];this.limited=!!result.limited;}
             return (result.sources??[]).map(item=>({...item,graphSnapshot:result.snapshot,root:root.uri.fsPath,id:"S"+(++this.serial)}));

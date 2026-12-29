@@ -58,6 +58,11 @@ function preview(sources,choices=[]){
             badge.className=symbol.complete?"whole":"partial";
             badge.textContent=symbol.name+(symbol.complete?" · 定义完整":" · 定义截断");
             heading.append(badge);
+            if(symbol.route){
+                const why=document.createElement("small");
+                why.textContent="调用图 · "+symbol.route;
+                heading.append(why);
+            }
         }
         const code=document.createElement("pre");
         code.textContent=s.text;

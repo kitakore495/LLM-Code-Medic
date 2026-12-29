@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "8.2.0",
+    "version": "8.3.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -218,6 +218,11 @@
                     "scope":"application",
                     "default":0,
                     "description":"在线修复任务的 Token 软预算。按估计输入、20% 输入余量及输出上限预留，重试扣除上轮实际总量。0 不设限，仍逐轮预览。"
+                },
+                "codeMedic.graphContext": {
+                    "type":"boolean",
+                    "default":true,
+                    "description":"在仓库检索中，沿唯一匹配函数的静态调用关系扩展最多两跳。关闭后使用原有检索。"
                 },
                 "codeMedic.contextChars": {
                     "type": "integer",

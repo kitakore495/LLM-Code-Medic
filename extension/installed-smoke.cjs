@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"8.2.0");
+    assert.equal(extension?.packageJSON.version,"8.3.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"8.2","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"8.3","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -181,6 +181,12 @@ exports.run=async()=>{
         console.log("MEDIC_STAGED_INSTALLED_OK");
         console.log("MEDIC_RELATION_INSTALLED_OK");
         console.log("MEDIC_REDUCE_OK",JSON.stringify(reduced));
+        const expanded=await worker.query(root,"","shipping_label",6000,"graph_context");
+        const source=expanded.sources.find(s=>s.path==="shop/fees.py");
+        assert.ok(source.symbols.some(s=>s.complete && s.route?.includes("shipping_label 调用 shipping_fee")));
+        const plain=await worker.query(root,"","shipping_label",6000,"context");
+        assert.ok(!plain.index.routes);
+        console.log("MEDIC_GRAPH_INSTALLED_OK");
         const result=await worker.query(root,"","shipping_label shipping_fee",6000,"context");
         assert.ok(result.sources.some(r=>r.path==="shop/receipt.py"));
         assert.ok(result.sources.some(r=>r.symbols?.some(s=>s.name==="shipping_fee" && s.complete)));

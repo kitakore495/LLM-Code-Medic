@@ -11,6 +11,7 @@ from time import perf_counter
 
 from .bindings import CallIndex, Facts, extract
 from .calltrace import module_names
+from .graph_context import expand
 from .retrieval import call_names, connect, modules, propagate, words
 from .symbols import prioritize, reserve
 from .symptoms import FunctionSearch, functions
@@ -261,6 +262,7 @@ class RepositoryIndex:
         adaptive=True,
         include_imports=False,
         exact=False,
+        graph_hops=0,
     ):
         if not 1 <= budget <= MAX_BUDGET:
             raise ValueError(f"字符预算须在 1 到 {MAX_BUDGET} 之间")
@@ -277,6 +279,9 @@ class RepositoryIndex:
             indexed = perf_counter()
             rows, anchors = self._search(error, focus, description, local_calls)
             choices = prioritize(error, self.entries, rows, anchors) if exact else []
+            routes = []
+            if exact and graph_hops in (1, 2) and not choices:
+                routes = expand(self, files, rows, anchors, budget, FILE_LIMIT, graph_hops)
             if include_imports:
                 for row in rows[:FILE_LIMIT]:
                     path = row["path"]
@@ -301,6 +306,8 @@ class RepositoryIndex:
                 "excluded": sum(e.excluded for e in self.entries.values()),
                 "syntax_fallbacks": sum(not e.parsed for e in self.entries.values()),
             }
+        if routes:
+            stats["routes"] = routes
         if choices:
             stats["choices"] = choices
         blocks = allocate(files, rows, anchors, error, budget, adaptive=description and adaptive)

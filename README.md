@@ -1,4 +1,6 @@
-# LLM Code Medic · V8.2
+# LLM Code Medic · V8.3
+
+**只知道入口函数名？** 在「问仓库」「改代码」或「本地定位」里检索 shipping_label 等函数名，预览会尝试在字符预算内补齐调用链，并标出选入理由。可以关闭 codeMedic.graphContext。[如何使用](extension/README.md#调用图检索) · [对照实验与局限](docs/GRAPH_CONTEXT.md)
 
 **这个函数由谁调用？** 在「本地定位」或「问仓库」检索后，展开片段的「静态调用关系」，可跳到候选定义和调用位置。支持显式导入别名、相对导入和转导出，跳转前重新核对快照。[使用与边界](extension/README.md#静态调用关系) · [索引实验](docs/BINDING_INDEX.md)
 
