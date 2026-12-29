@@ -239,3 +239,27 @@ def test_report_snapshot_checks_index_without_running_tests(scratch, monkeypatch
     git(scratch, "add", "fees.py")
     assert snapshot() != initial
     assert snapshot() == r.stamp(r.identity(scratch))
+
+
+def test_draft_only_counts_and_no_write(scratch):
+    info = init(scratch)
+    batch = {"checks": [["fees.fee", [100], True], ["fees.fee", [101], True]], "selected": [0, 1]}
+    out = r.replay(scratch, {**info, "drafts": [batch]}, trusted=True)
+    assert out["draftOutcomes"] == {"assertions": 1, "others": 0, "both": 1, "skipped": 0}
+    assert len(out["assertions"]) == 2
+    assert not list(scratch.glob("test_medic_*.py"))
+    assert r.stamp(r.identity(scratch)) == info["token"]
+    with pytest.raises(r.StageError, match="重复"):
+        r.replay(scratch, {**info, "drafts": [batch, batch]}, trusted=True)
+
+
+@pytest.mark.parametrize("chosen", [[], [0, 0], [-1], [1], [False]])
+def test_invalid_draft_rows(chosen):
+    batch = {"checks": [["fees.fee", [100], True]], "selected": chosen}
+    with pytest.raises(r.StageError, match="编号"):
+        r.add_drafts({}, {"fees.py": "def fee(x): return True"}, [batch])
+
+
+def test_missing_draft_is_not_a_pass():
+    with pytest.raises(r.StageError, match="未完整"):
+        r.draft_outcomes({"missing"}, {}, {"cases": {}}, {"assertions": []})

@@ -1,8 +1,31 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReviewReports = void 0;
+exports.draftSummary = draftSummary;
 exports.blindSummary = blindSummary;
 exports.comparisonSummary = comparisonSummary;
+function draftSummary(review, result) {
+    const d = result.draftOutcomes;
+    if (!review.drafts.length) {
+        return "";
+    }
+    if (!d) {
+        throw new Error("缺少草稿对照结果，请检查引擎版本");
+    }
+    const count = review.drafts.reduce((n, b) => n + b.selected.length, 0);
+    if (count !== d.assertions + d.others + d.both + d.skipped) {
+        throw new Error("草稿对照数量不一致");
+    }
+    const outcome = d.assertions ? "存在仅旧版断言失败的草稿，请核对断言与目标缺陷。" :
+        "草稿没有出现仅旧版断言失败的情况。能发现模拟改动，仍可能无法区分真实版本。" +
+            (d.others || d.skipped ? "先核对运行异常和跳过原因。" : "请检查两版实现输出不同的输入范围，按需求补充样例。");
+    return "### 临时回归草稿（未写入仓库）\n\n" + outcome +
+        "\n\n草稿共 " + count + " 条，旧版断言失败 " + d.assertions + "，其他异常 " + d.others +
+        "，均通过 " + d.both + "，涉及跳过 " + d.skipped + "。" +
+        rows(review.drafts.map(b => location(b.filename) + " · 保留 " + b.selected.length + "/" + b.checks.length +
+            " 条，发现本批 " + b.covered + "/" + b.total + " 处漏检改动")) +
+        "\n\n### 合计（含临时草稿，盲区检查使用原暂存测试）\n\n";
+}
 const origins = { added: "新增定义", modified: "修改定义", unchanged: "定义未改", unknown: "来源不明" };
 // Only accept relative file names with an optional line number. Keep dynamic rows in code blocks.
 function location(value) {
@@ -54,6 +77,7 @@ function comparisonSummary(scope, result) {
 }
 class ReviewReports {
     entries = new Map();
+    clear(root) { this.entries.delete(root); }
     begin(root, scope, key) {
         let entry = this.entries.get(root);
         if (entry?.token !== scope.token) {

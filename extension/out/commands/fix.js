@@ -89,9 +89,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
         }
         view.mark(reverse ? "已撤销补丁" : "已应用至编辑器");
-        dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器，尚未自动保存");
+        dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器。核对并保存后，在 Git 暂存要提交的文件，再点侧栏「提交前审查」");
     }
-    async function challenge(root, request, scope, examples = [], detail = "", known) {
+    async function challenge(root, request, scope, examples = [], detail = "", known, flow) {
         const invoke = (req) => (0, medicClient_1.run)(ctx, ["challenge", root, "--trusted"], JSON.stringify(req));
         const preview = known ?? await invoke({ ...request, preview: true });
         const { planId, batchSize, total } = preview;
@@ -109,6 +109,11 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             return "已取消检查";
         }
         const stage = known?.stage;
+        if (stage && flow) {
+            reports.clear(root);
+            flow.token = stage.token;
+            flow.base = stage.base;
+        }
         const record = stage && reports.begin(root, stage, "blind");
         const target = consent === quick ? batchSize : total;
         const groups = [];
@@ -162,6 +167,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             output.show(true);
             throw error;
         });
+        if (flow) {
+            flow.stopped = stopped;
+        }
         if (stage && record) {
             record((0, reviewReport_1.blindSummary)(stage, groups.flatMap(g => g.result.probes ?? []), stopped));
         }
@@ -191,14 +199,14 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
                     break;
                 }
             }
-            summary = await draft(root, group.request, group.result, examples, report);
+            summary = await draft(root, group.request, group.result, examples, report, flow);
             if (groups.length > 1) {
                 output.appendLine(group.label + " · " + summary);
             }
         }
         return groups.length > 1 ? report + "。各批草稿结果见输出。" : summary;
     }
-    async function draft(root, request, result, examples, report) {
+    async function draft(root, request, result, examples, report, flow) {
         const rows = result.probes;
         const missed = rows.filter(r => r.status === "SURVIVED").length;
         const seeds = rows.flatMap(r => r.seed ? [[...r.seed, "待填写"]] : []);
@@ -248,6 +256,23 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const names = hits.map(n => "#" + ((result.offset ?? 0) + rows.indexOf(missedRows[n]) + 1) + " " + survivors[n][0] + ":" + survivors[n][1]);
             output.appendLine("样例 " + (i + 1) + (amplified.selected?.includes(i) ? " · 保留" : " · 未选") + " → " + (names.join(", ") || "无"));
         });
+        if (flow) {
+            if (flow.drafts.length >= 8) {
+                return report + "。已到 8 批上限，当前草稿未加入";
+            }
+            const filename = amplified.filename;
+            if (flow.drafts.some(d => d.filename === filename)) {
+                return report + "。已跳过重复草稿";
+            }
+            const include = await dialogs.showInformationMessage(summary, { modal: true,
+                detail: "请核对草稿。加入后仅在两版临时副本运行，不自动写入项目或暂存。\n\n" + amplified.code
+            }, "加入两版对照");
+            if (include === "加入两版对照") {
+                flow.drafts.push({ filename, code: amplified.code, checks, selected: amplified.selected,
+                    covered: amplified.covered ?? 0, total: missed });
+            }
+            return report + "。" + summary;
+        }
         const open = await dialogs.showInformationMessage(summary, { modal: true,
             detail: "这是针对本次变体的最少样例组合。请审查其他业务场景。应用并保存相应源码后，可将草稿保存到项目根目录 " + amplified.filename + "。\n\n" + amplified.code
         }, "打开未保存草稿");
@@ -258,7 +283,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         return report + "。" + summary;
     }
-    async function execute(action, uri) {
+    async function execute(action, uri, flow) {
         if (!vscode.workspace.isTrusted) {
             throw new Error("需要受信的工作区");
         }
@@ -348,6 +373,39 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             output.show(true);
             return;
         }
+        if (action === "review") {
+            const review = { token: "", base: "", drafts: [] };
+            output.appendLine("\n提交前审查 · 1/3 检查暂存条件与确认样例");
+            await execute("staged", folder.uri, review);
+            if (!review.token) {
+                return;
+            }
+            if (!review.stopped) {
+                output.appendLine("提交前审查 · 2/3 对照旧版和暂存版 · 临时草稿 " + review.drafts.length + " 批");
+                try {
+                    await execute("replay", folder.uri, review);
+                }
+                catch (error) {
+                    output.appendLine("对照未完成 · " + String(error));
+                    void dialogs.showWarningMessage("对照未完成，将尝试显示已完成的检查。" + String(error));
+                }
+            }
+            if (review.drafts.length && !review.compared) {
+                reports.begin(root, { token: review.token, base: review.base }, "comparison")("未完成两版对照。已确认 " + review.drafts.length +
+                    " 批临时草稿，仅验证了模拟改动，尚不能判断能否区分旧版与暂存版。");
+            }
+            output.appendLine("提交前审查 · 3/3 核对快照并预览报告");
+            await execute("report", folder.uri, review);
+            for (const draft of review.drafts) {
+                const choice = await dialogs.showInformationMessage("需要保留 " + draft.filename + " 吗？", "打开未保存草稿");
+                if (choice === "打开未保存草稿") {
+                    const doc = await vscode.workspace.openTextDocument({ language: "python", content: draft.code });
+                    await vscode.window.showTextDocument(doc, { preview: false });
+                    output.appendLine("建议另存为 " + path.join(root, draft.filename));
+                }
+            }
+            return;
+        }
         if (action === "report") {
             const current = async () => {
                 const state = await (0, medicClient_1.run)(ctx, ["replay", root, "--trusted"], JSON.stringify({ identity: true }));
@@ -399,25 +457,35 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             if (!scope) {
                 throw new Error(preview.reason ?? "无法读取暂存区");
             }
+            if (flow && scope.token !== flow.token) {
+                throw new Error("审查期间暂存区已变化，请重新检查");
+            }
             const title = "测试对照 · " + scope.base + " → 暂存区 " + scope.token.slice(0, 10);
             output.appendLine("\n" + title + " · " + root);
             output.appendLine("切换实现版本\n" + scope.sources.join("\n"));
             output.appendLine("固定使用暂存区的测试与配置。相关变动\n" + (scope.suite.join("\n") || "无"));
             output.show(true);
             const confirm = await dialogs.showWarningMessage(title, {
-                modal: true, detail: root + "\n切换 " + scope.sources.length + " 个实现文件，测试或配置变动 " + scope.suite.length + " 个。请先在输出面板核对分组。两版共用暂存测试和配置，忽略未暂存内容。\n仅限两版都可信的项目。临时副本中最多运行 4 次 pytest，每次限 20 秒，仍可访问本机和网络。不会改写项目或调用模型。"
+                modal: true, detail: root + (flow ? "\n额外加入临时草稿 " + flow.drafts.length + " 批，结果包含草稿。" : "") + "\n切换 " + scope.sources.length + " 个实现文件，测试或配置变动 " + scope.suite.length + " 个。请先在输出面板核对分组。两版共用暂存测试和配置，忽略未暂存内容。\n仅限两版都可信的项目。临时副本中最多运行 4 次 pytest，每次限 20 秒，仍可访问本机和网络。不会改写项目或调用模型。"
             }, "运行对照");
             if (confirm !== "运行对照") {
                 return;
             }
             const record = reports.begin(root, scope, "comparison");
-            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在对照并复测两版代码" }, () => replay({ token: scope.token }));
+            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在对照并复测两版代码" }, () => replay({ token: scope.token, drafts: flow?.drafts.map(({ checks, selected }) => ({ checks, selected })) }));
             if (result.status !== "COMPARED" || !result.assertions || !result.others) {
                 const reason = result.reason ?? "未能完成对照";
                 output.appendLine(reason);
                 throw new Error(reason);
             }
-            record((0, reviewReport_1.comparisonSummary)(scope, result));
+            const extra = flow ? (0, reviewReport_1.draftSummary)(flow, result) : "";
+            record(extra + (0, reviewReport_1.comparisonSummary)(scope, result));
+            if (flow) {
+                flow.compared = true;
+            }
+            if (extra) {
+                output.appendLine(extra);
+            }
             const summary = "旧版测试断言失败、新版通过 " + result.assertions.length + " 项，其他旧版异常 " + result.others.length +
                 " 项，两版均通过 " + result.both + " 项，涉及跳过 " + result.skipped + " 项";
             output.appendLine(summary);
@@ -456,6 +524,11 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
             stage.locations.forEach((site, i) => output.appendLine("候选 " + (i + 1) + " · " + site));
             output.show(true);
+            if (flow && stage.changed && !selected.length) {
+                reports.clear(root);
+                flow.token = stage.token;
+                flow.base = stage.base;
+            }
             if (!selected.length) {
                 if (stage.changed) {
                     reports.begin(root, stage, "blind")((0, reviewReport_1.blindSummary)(stage, []));
@@ -466,8 +539,13 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const info = "仓库 " + root + "\n不包含未暂存的修改。测试文件也取自暂存区。\n" +
                 "首批 " + selected.length + "/" + stage.locations.length + " 处，按暂存行号\n" + selected.join("\n") + "\n" +
                 (stage.notes.length ? "其他路径说明见 Code Medic 输出面板。\n" : "");
-            const msg = await challenge(root, { staged: true, token: stage.token }, scope, [], info, preview);
-            void dialogs.showInformationMessage(msg);
+            const msg = await challenge(root, { staged: true, token: stage.token }, scope, [], info, preview, flow);
+            if (flow) {
+                output.appendLine(msg);
+            }
+            else {
+                void dialogs.showInformationMessage(msg);
+            }
             return;
         }
         if (action === "challenge") {
@@ -786,7 +864,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             busy = false;
         }
     }
-    for (const action of ["fix", "diagnose", "symptom", "suggest", "undo", "challenge", "reduce", "relation", "staged", "replay", "report", "clearUsage"]) {
+    for (const action of ["fix", "diagnose", "symptom", "suggest", "undo", "challenge", "reduce", "relation", "staged", "replay", "review", "report", "clearUsage"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id + "." + action, async (uri) => {
             if (busy) {
                 return;

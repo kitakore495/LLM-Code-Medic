@@ -60,6 +60,7 @@ export function comparisonLabel(c?:Comparison) {
 type Origin="added"|"modified"|"unchanged"|"unknown";
 type ReplayCase={origin:Origin;case:string;kind:string;type:string;site:string};
 export interface Result {
+    draftOutcomes?:{assertions:number;others:number;both:number;skipped:number};
     replay?:{token:string;base:string;sources:string[];suite:string[]};
     definitions?:{path:string;line:number;name:string;origin:Origin;assertions:number;others:number;both:number;skipped:number}[];
     unmapped?:number;

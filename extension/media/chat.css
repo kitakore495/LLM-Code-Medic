@@ -34,7 +34,7 @@ summary{overflow-wrap:anywhere}
 #status.warn{color:var(--vscode-editorWarning-foreground)}
 .engine button,nav button{font-size:12px;padding:4px 6px;white-space:nowrap}
 nav{flex-wrap:wrap;border-bottom:1px solid var(--vscode-panel-border);padding:0 0 9px}
-nav button{flex:1}
+nav button{flex:1 1 76px}
 
 #sources .whole,#sources .partial{display:inline-block;padding:1px 5px;margin:2px 4px;font-size:11px;border-radius:4px;background:var(--vscode-textCodeBlock-background);color:var(--vscode-foreground)}
 #sources .partial{color:var(--vscode-editorWarning-foreground)}

@@ -68,14 +68,16 @@ smoke.run().then(async()=>{
     mock.window.activeTextEditor={document:await mock.workspace.openTextDocument(uri)};
     const ctx={extensionPath:__dirname,subscriptions:[]};
     const inputs=["check","[1,9007199254740993,2]"];
-    let consent,previewText,saveReport,reportError;
+    let consent,previewText,saveReport,reportError,reviewing=false;
     mock.window.showTextDocument=async uri=>{previewText=providers.get("reduce-test").provideTextDocumentContent(uri);};
     const report=()=>mock.commands.executeCommand("reduce-test.report");
     require("./out/commands/fix").register(ctx,{
         showInputBox:async()=>inputs.shift(),
         showQuickPick:async items=>items[0],
-        showWarningMessage:async()=>consent,
-        showInformationMessage:async()=>saveReport?"另存为 Markdown":undefined,
+        showWarningMessage:async(_title,_opts,first)=>reviewing?first:consent,
+        showInformationMessage:async(_title,...options)=>reviewing?
+            options.find(o=>["生成回归测试","加入两版对照","另存为 Markdown"].includes(o)):
+            saveReport?"另存为 Markdown":undefined,
         showSaveDialog:async()=>saveReport(),
         showErrorMessage:s=>{if(reportError){assert.match(s,reportError);reportError=null;}else{assert.fail(s);}}
     },"reduce-test");
@@ -179,6 +181,38 @@ smoke.run().then(async()=>{
     assert.match(many,/无法判断 1 处/);
     assert.match(many,/另有 2 条未列出/);
     assert.doesNotMatch(many,/secret/);
+    reviewing=true;
+    for(const [mod,fn,old,fixed,edge,ordinary,hits] of [
+        ["delivery","free","x > 100","x >= 100",100,120,1],
+        ["quota","allowed","x < 11","x <= 10",10,3,0]
+    ]){
+        const repo=fs.mkdtempSync(path.join(tmp,mod+"-"));
+        folder.uri=file(repo);
+        const git=(...args)=>require("node:child_process").execFileSync("git",["-C",repo,...args]);
+        const write=expr=>fs.writeFileSync(path.join(repo,mod+".py"),"def "+fn+"(x): return "+expr+"\n");
+        git("init","-q");
+        write(old);
+        fs.writeFileSync(path.join(repo,"test_base.py"),"from "+mod+" import "+fn+"\ndef test_base(): assert "+fn+"("+ordinary+")\n");
+        git("add",".");
+        git("-c","user.name=Fixture","-c","user.email=test@example.org","-c","commit.gpgsign=false","commit","-qm","base");
+        write(fixed);
+        git("add",mod+".py");
+        const index=git("write-tree").toString();
+        const target=mod+"."+fn;
+        inputs.push(JSON.stringify([[target,[edge],true],[target,[ordinary],true]]));
+        const out=path.join(repo,"review.md");
+        saveReport=()=>file(out);
+        await mock.commands.executeCommand("reduce-test.review");
+        assert.match(previewText,/保留 1\/2 条，发现本批 1\/1/);
+        assert.ok(previewText.includes("草稿共 1 条，旧版断言失败 "+hits),previewText);
+        assert.ok(!previewText.includes(target+"("));
+        assert.equal(fs.readFileSync(out,"utf8"),previewText);
+        assert.equal(index,git("write-tree").toString());
+        assert.ok(!fs.readdirSync(repo).some(n=>n.startsWith("test_medic_")));
+        console.log("MEDIC_REVIEW_OK",mod,"draft assertions",hits);
+    }
+    reviewing=false;
+    saveReport=undefined;
     console.log("MEDIC_REPORT_OK");
     console.log("MEDIC_ORIGINS_OK");
     console.log("MEDIC_REPLAY_OK");

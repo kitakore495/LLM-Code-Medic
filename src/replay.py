@@ -110,6 +110,57 @@ def compare(before, after):
     }
 
 
+def add_drafts(old, new, batches):
+    """Rebuild confirmed examples, never accept executable source from the client."""
+    from .amplify import render
+    from .edit import contract
+    from .workspace import digest
+
+    if not isinstance(batches, list) or len(batches) > 8:
+        raise StageError("一次最多对照 8 批草稿")
+    cases = set()
+    reserved = {p.casefold() for p in old.keys() | new.keys()}
+    for batch in batches:
+        checks, chosen = batch["checks"], batch["selected"]
+        contract(new, checks)
+        if (
+            not isinstance(chosen, list)
+            or not chosen
+            or any(type(i) is not int or not 0 <= i < len(checks) for i in chosen)
+            or chosen != sorted(set(chosen))
+        ):
+            raise StageError("草稿样例编号无效")
+        key = digest(json.dumps(checks, sort_keys=True))[:12]
+        stem = f"test_medic_{key}"
+        name = stem + ".py"
+        if name in reserved:
+            raise StageError("草稿文件名重复，请核对各批样例")
+        reserved.add(name)
+        old[name] = new[name] = render(new, checks, chosen)
+        for number, i in enumerate(chosen):
+            fn = checks[i][0].split(".")[-1]
+            cases.add(f"{stem}::test_{fn}_example_{number}")
+    return cases
+
+
+def draft_outcomes(cases, before, after, report):
+    assertions = {item["case"] for item in report["assertions"]}
+    counts = {"assertions": 0, "others": 0, "both": 0, "skipped": 0}
+    for case in cases:
+        if after["cases"].get(case) != "passed":
+            raise StageError("草稿未完整收集或未在暂存版通过")
+        state = before["cases"][case]
+        if case in assertions:
+            counts["assertions"] += 1
+        elif state == "failure":
+            counts["others"] += 1
+        elif state == "skipped":
+            counts["skipped"] += 1
+        else:
+            counts["both"] += 1
+    return counts
+
+
 def replay(root, request, *, trusted=False):
     if not trusted or not isinstance(request, dict):
         raise StageError("请先确认可信仓库")
@@ -120,6 +171,7 @@ def replay(root, request, *, trusted=False):
         return {"status": "PREVIEW", "replay": info}
     if request.get("token") != info["token"]:
         raise StageError("预览已过期，请重新检查")
+    drafts = add_drafts(old, new, request.get("drafts", []))
     results = {}
     for label, files in [("暂存版", new), ("旧版", old)] * 2:
         result = run_tests(files, timeout=20, evidence=True)
@@ -137,6 +189,8 @@ def replay(root, request, *, trusted=False):
         results[label] = result
     before, after = results["旧版"], results["暂存版"]
     report = compare(before, after)
+    if drafts:
+        report["draftOutcomes"] = draft_outcomes(drafts, before, after, report)
     if before.get("origins", {}) != after.get("origins", {}):
         raise StageError("两版测试来源不一致，请检查动态收集或导入路径")
     return attribute(
