@@ -45,10 +45,32 @@ def graph(files, variant):
     return edges
 
 
+def call_names(tree):
+    shadow = {
+        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    }
+    shadow.update(n.arg for n in ast.walk(tree) if isinstance(n, ast.arg))
+    shadow.update(
+        n.name
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+    )
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call):
+            continue
+        f = n.func.value if isinstance(n.func, ast.Attribute) else n.func
+        if isinstance(f, ast.Name) and f.id not in shadow:
+            yield f.id, n.lineno
+
+
 def bind_edges(p, tree, paths, variant, link, record_import=None, *, record_call=None):
     """Resolve a single module against a fixed namespace."""
+    connect(p, tree.body, call_names(tree), paths, variant, link, record_import, record_call)
+
+
+def connect(p, imports, calls, paths, variant, link, record_import=None, record_call=None):
     bindings = defaultdict(set)
-    for node in tree.body:
+    for node in imports:
         if not isinstance(node, (ast.Import, ast.ImportFrom)):
             continue
         for alias in node.names:
@@ -84,24 +106,12 @@ def bind_edges(p, tree, paths, variant, link, record_import=None, *, record_call
                 bindings[local].add(target)
     if variant != "graph":
         return
-    shadow = {
-        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
-    }
-    shadow.update(n.arg for n in ast.walk(tree) if isinstance(n, ast.arg))
-    shadow.update(
-        n.name
-        for n in ast.walk(tree)
-        if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-    )
-    for n in ast.walk(tree):
-        if not isinstance(n, ast.Call):
-            continue
-        f = n.func.value if isinstance(n.func, ast.Attribute) else n.func
-        if isinstance(f, ast.Name) and f.id not in shadow and len(bindings.get(f.id, ())) == 1:
-            target = next(iter(bindings[f.id]))
-            link(p, target, 1, f"call {f.id} L{n.lineno}")
+    for name, line in calls:
+        if len(bindings.get(name, ())) == 1:
+            target = next(iter(bindings[name]))
+            link(p, target, 1, f"call {name} L{line}")
             if record_call is not None:
-                record_call(p, target, n.lineno)
+                record_call(p, target, line)
 
 
 def rank(files, error, variant="graph", focus=""):

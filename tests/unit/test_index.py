@@ -26,7 +26,12 @@ def test_cache_update_changes_edges_and_postings():
     assert "a.py" not in index.postings["old"]
     assert changed[:2] == RepositoryIndex().retrieve(repo, "new")[:2]
     del repo["c.py"]
-    assert index.retrieve(repo, "new")[2]["reparsed"] == 2
+    stats = index.retrieve(repo, "new")[2]
+    assert stats["reparsed"] == 0
+    assert stats["rebound"] == 1
+    fresh = RepositoryIndex()
+    fresh.retrieve(repo, "new")
+    assert index.edges == fresh.edges
     assert not index.edges.get("a.py")
     assert "c.py" not in index.postings["new"]
 

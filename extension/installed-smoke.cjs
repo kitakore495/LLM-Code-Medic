@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"8.1.0");
+    assert.equal(extension?.packageJSON.version,"8.2.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"8.1","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"8.2","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -63,6 +63,29 @@ exports.run=async()=>{
             await mode("chat");
             await task("普通问题");
             assert.equal(requests.at(-1).messages.at(-1).content,"普通问题");
+            await mode("local");
+            await chat.receive({type:"keywords",text:"shipping_label shipping_fee"});
+            await task("查找运费调用关系");
+            const caller=chat.sources.find(s=>s.path==="shop/receipt.py");
+            const index=caller.references.findIndex(r=>r.kind==="definition" && r.path==="shop/fees.py");
+            assert.ok(index>=0);
+            const target=chat.sources.find(s=>s.path==="shop/fees.py");
+            const back=target.references.findIndex(r=>r.kind==="caller" && r.path===caller.path);
+            assert.ok(back>=0);
+            await chat.receive({type:"binding",id:target.id,index:back});
+            assert.equal(path.basename(vscode.window.activeTextEditor.document.uri.fsPath),"receipt.py");
+            await chat.receive({type:"binding",id:caller.id,index});
+            assert.equal(path.basename(vscode.window.activeTextEditor.document.uri.fsPath),"fees.py");
+            assert.equal(requests.length,2);
+            const disk=require("node:fs");
+            const extra=path.join(root,"binding_change.py");
+            disk.writeFileSync(extra,"pass",{flag:"wx"});
+            try{
+                await chat.receive({type:"binding",id:target.id,index:back});
+                assert.match(chat.note,/已过期/);
+                assert.equal(path.basename(vscode.window.activeTextEditor.document.uri.fsPath),"fees.py");
+            }finally{disk.unlinkSync(extra);}
+            console.log("MEDIC_BINDINGS_INSTALLED_OK");
             console.log("MEDIC_TASK_INSTALLED_OK");
         }finally{chat.dispose();}
         const checkout=path.join(root,"..","budget-sample");

@@ -64,6 +64,20 @@ function preview(sources,choices=[]){
         const reason=document.createElement("small");
         reason.textContent=s.match;
         item.append(heading,reason,code,action("定位","open",s.id),action("只留依赖链","chain",s.id),action("移除","drop",s.id));
+        if(s.links?.length){
+            const links=document.createElement("details");
+            const title=document.createElement("summary");
+            title.textContent="静态调用关系 · "+s.links.length+" 条（最多 12 条）";
+            links.append(title);
+            s.links.forEach((label,index)=>{
+                const button=document.createElement("button");
+                button.textContent=label;
+                button.title="打开检索时的候选位置，不附加代码";
+                button.onclick=()=>send("binding",{id:s.id,index});
+                links.append(button);
+            });
+            item.append(links);
+        }
         for(const sym of s.symbols??[]){
             if(sym.name.includes(".")){continue;}
             const trace=document.createElement("button");

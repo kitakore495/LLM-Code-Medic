@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import {run} from "./medicClient";
 import {spawn} from "node:child_process";
 import {randomBytes} from "node:crypto";
 import {Citation, Follow, Source, SourceSearch, checkSource, dependencies, describe, openSource, pack, reachable, references} from "./sources";
@@ -89,7 +90,9 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
             status:this.checking?"正在检查本机配置…":this.health?describeHealth(this.health,this.provider):"本机配置未检查",
             configured:this.health?.ready,checking:this.checking,
             history:this.history.map(t=>({...t,links:this.citations.get(t)?.map(describe)})),
-            choices:this.search.choices,sources:this.sources.map(s=>({...describe(s),text:s.text,symbols:s.symbols,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
+            choices:this.search.choices,sources:this.sources.map(s=>({...describe(s),links:s.references?.map(r=>
+                "L"+r.at+" · "+r.via+(r.kind==="caller"?" ← 调用方 ":" → 定义 ")+r.path+":"+r.line+" · "+r.name
+            ),text:s.text,symbols:s.symbols,match:s.match+dependencies(s,this.sources)})),searching:this.searching,keywords:this.keywords,
             follow:this.mode==="chat"?undefined:this.follow?.refs.map(r=>r.path),removed:this.removed,selection:this.selection,draft:this.draft,partial:this.partial,note:this.note,checks:this.checks,editing:this.editing,busy:!!this.active||this.editing});
     }
 
@@ -274,6 +277,22 @@ export class Chat implements vscode.WebviewViewProvider, vscode.Disposable {
         }
         if(m.type==="discard"){
             this.sources=[];this.search.choices=[];this.removed=true;this.note="已移除本轮仓库片段";this.render();return;
+        }
+        if(m.type==="binding"){
+            const source=this.sources.find(s=>s.id===m.id);
+            const ref=source?.references?.[m.index];
+            if(!source?.graphSnapshot || !Number.isInteger(m.index) || !ref){return;}
+            try{
+                await checkSource(source);
+                const current=await run(this.ctx,["snapshot",source.root],"");
+                if(current.snapshot!==source.graphSnapshot || !this.sources.includes(source) ||
+                    vscode.workspace.textDocuments.some(d=>d.isDirty &&
+                        vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath===source.root)){
+                    throw new Error();
+                }
+                await openSource({root:source.root,id:source.id,path:ref.path,sha:ref.sha,start:ref.line,end:ref.line});
+            }catch{this.note="调用关系可能已过期，请保存并重新检索";this.render();}
+            return;
         }
         if(m.type==="open"){
             const source=this.sources.find(s=>s.id===m.id) ??

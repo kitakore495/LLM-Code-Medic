@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Chat = exports.stream = void 0;
 exports.registerChat = registerChat;
 const vscode = __importStar(require("vscode"));
+const medicClient_1 = require("./medicClient");
 const node_child_process_1 = require("node:child_process");
 const node_crypto_1 = require("node:crypto");
 const sources_1 = require("./sources");
@@ -143,7 +144,7 @@ class Chat {
             status: this.checking ? "正在检查本机配置…" : this.health ? (0, setup_1.describeHealth)(this.health, this.provider) : "本机配置未检查",
             configured: this.health?.ready, checking: this.checking,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),
-            choices: this.search.choices, sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), text: s.text, symbols: s.symbols, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
+            choices: this.search.choices, sources: this.sources.map(s => ({ ...(0, sources_1.describe)(s), links: s.references?.map(r => "L" + r.at + " · " + r.via + (r.kind === "caller" ? " ← 调用方 " : " → 定义 ") + r.path + ":" + r.line + " · " + r.name), text: s.text, symbols: s.symbols, match: s.match + (0, sources_1.dependencies)(s, this.sources) })), searching: this.searching, keywords: this.keywords,
             follow: this.mode === "chat" ? undefined : this.follow?.refs.map(r => r.path), removed: this.removed, selection: this.selection, draft: this.draft, partial: this.partial, note: this.note, checks: this.checks, editing: this.editing, busy: !!this.active || this.editing });
     }
     cancel() {
@@ -442,6 +443,28 @@ class Chat {
             this.removed = true;
             this.note = "已移除本轮仓库片段";
             this.render();
+            return;
+        }
+        if (m.type === "binding") {
+            const source = this.sources.find(s => s.id === m.id);
+            const ref = source?.references?.[m.index];
+            if (!source?.graphSnapshot || !Number.isInteger(m.index) || !ref) {
+                return;
+            }
+            try {
+                await (0, sources_1.checkSource)(source);
+                const current = await (0, medicClient_1.run)(this.ctx, ["snapshot", source.root], "");
+                if (current.snapshot !== source.graphSnapshot || !this.sources.includes(source) ||
+                    vscode.workspace.textDocuments.some(d => d.isDirty &&
+                        vscode.workspace.getWorkspaceFolder(d.uri)?.uri.fsPath === source.root)) {
+                    throw new Error();
+                }
+                await (0, sources_1.openSource)({ root: source.root, id: source.id, path: ref.path, sha: ref.sha, start: ref.line, end: ref.line });
+            }
+            catch {
+                this.note = "调用关系可能已过期，请保存并重新检索";
+                this.render();
+            }
             return;
         }
         if (m.type === "open") {

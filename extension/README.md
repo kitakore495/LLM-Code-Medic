@@ -1,5 +1,11 @@
 # Code Medic · 本地开发扩展
 
+## 静态调用关系
+
+打开 examples/feature 的独立副本，选择「本地定位」，输入 shipping_label shipping_fee。展开 shop/receipt.py 的「静态调用关系」，点击 shipping_fee 的定义可跳到 shop/fees.py。也可以从定义片段查看对应调用方。每个片段最多展示 12 条。跳转不会把目标文件附加到请求或调用模型。若工作区快照已改变，请先保存再重新检索。
+
+这是源码中能静态解析的候选调用，尚未覆盖普通变量读取、运行时分派、实例类型推断和所有嵌套作用域。局部重绑定或同名冲突时可能没有链接。装饰器和运行时替换仍可能改变实际调用目标。未列出调用方不能说明函数没有被使用。
+
 ## 任务入口
 
 打开已保存的 Python 文件，选择一种任务，在同一个输入框描述需求。以 examples/feature 的独立副本为例，打开 shop/fees.py，在 shipping_fee 内输入“解释运费为什么在这里变成零”。
@@ -17,7 +23,7 @@
 
 ## 安装与自检
 
-安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v8.1 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
+安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v8.2 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
 
 ~~~powershell
 python -m venv .venv
@@ -25,7 +31,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m src.doctor --bind
 ~~~
 
-在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-8.1.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
+在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-8.2.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
 
 绑定命令将版本和引擎绝对路径写入当前用户主目录的 .llm-code-medic/engine.json，不保存密钥。只绑定你信任的引擎，安装版会执行该目录下的 Python。移动引擎后请重新绑定并重载窗口。删除该文件可以解除绑定。不要把要分析的目标项目当作引擎。
 
@@ -81,7 +87,7 @@ def test_express():
 
 ## 开发模式与示例
 
-直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v8.1)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
+直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v8.2)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
 
 1. 在 VS Code 打开仓库根目录下的 extension 文件夹，按 F5。启动配置会在开发宿主打开 examples/checkout。
 2. 在示例打开 shop/quote.py，命令面板运行 Code Medic: 只读诊断，输入 delivery_fee。展开资源管理器里的 Code Medic，点击「定位依据」下的文件跳转到对应行。悬停可查看相对路径、匹配原因和入选片段。再次诊断同一项目时，可在「代码索引」检查重建数。
@@ -243,7 +249,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 
 ## 核对实际用量
 
-每轮生成结束后，Code Medic 输出面板会比对服务报告的总用量和发送前的历史参考。相似样本不足时不计算预测偏差。超出本轮预留与超出整个任务软预算分别显示。达到输出上限时请检查回答是否完整，尤其是没有解析出有效补丁时。即使补丁不可用，也可能已经产生费用。详见[独立验收报告](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.1/docs/BUDGET_ACCEPTANCE.md)。
+每轮生成结束后，Code Medic 输出面板会比对服务报告的总用量和发送前的历史参考。相似样本不足时不计算预测偏差。超出本轮预留与超出整个任务软预算分别显示。达到输出上限时请检查回答是否完整，尤其是没有解析出有效补丁时。即使补丁不可用，也可能已经产生费用。详见[独立验收报告](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.2/docs/BUDGET_ACCEPTANCE.md)。
 
 ## 检查行为关系并缩减反例
 
@@ -277,7 +283,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 
 「全部」指本次范围内工具识别出的比较边界和简单开关。测试无法判断、未支持的语法和未选择的位置不能视为通过。变异没有被发现时，应先确认业务是否允许相应输入，再决定补测试还是修改实现。此命令不会自动修复源码。
 
-输出面板按本轮顺序标注检查点编号，便于区分同一行里的多个比较。每批显示从确认检查开始的累计耗时。编号仅对本次快照和检查范围有效。[真实仓库评估与复现](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.1/docs/REVIEW_TRIAL.md)
+输出面板按本轮顺序标注检查点编号，便于区分同一行里的多个比较。每批显示从确认检查开始的累计耗时。编号仅对本次快照和检查范围有效。[真实仓库评估与复现](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.2/docs/REVIEW_TRIAL.md)
 
 ## 对照修复前后的测试结果
 
@@ -297,7 +303,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 | 两版均通过 | 这些用例没有区分两个实现。对重构来说可能符合预期 |
 | 涉及跳过 | 至少一侧未执行，不计为两版均通过 |
 
-若暂存版失败或全部跳过，或者出现超时、测试收集失败、用例集合不同、准备或清理失败、两轮状态或失败类型和位置不同、暂存内容过期等情况，将停止给出有效对照。两次稳定不保证排除所有偶发性问题。详情见[真实项目回放](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.1/docs/REVIEW_TRIAL.md)。
+若暂存版失败或全部跳过，或者出现超时、测试收集失败、用例集合不同、准备或清理失败、两轮状态或失败类型和位置不同、暂存内容过期等情况，将停止给出有效对照。两次稳定不保证排除所有偶发性问题。详情见[真实项目回放](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.2/docs/REVIEW_TRIAL.md)。
 
 ## 如何解读测试来源
 
@@ -308,7 +314,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 - 定义未改的函数仅在有旧版失败时列出。共享夹具、辅助函数、模块常量、外部参数源都可能改变它的实际行为。无法定位、重复定义或动态生成的用例可能归为来源不明。
 - 只统计实际收集到的用例。一个测试函数用两组参数运行，可能一组两版都通过，另一组仅旧版断言失败。修改参数列表不代表每一组参数都是新加的。
 
-这项结果用于找到需要核对的测试，不测量实现的行覆盖率，也不能证明某条测试独立覆盖了某处修复。详情见[两个项目的实例](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.1/docs/REVIEW_TRIAL.md#v718-定位到具体测试函数)。
+这项结果用于找到需要核对的测试，不测量实现的行覆盖率，也不能证明某条测试独立覆盖了某处修复。详情见[两个项目的实例](https://github.com/kitakore495/LLM-Code-Medic/blob/v8.2/docs/REVIEW_TRIAL.md#v718-定位到具体测试函数)。
 
 ## 提交前审查
 

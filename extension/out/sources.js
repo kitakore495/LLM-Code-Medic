@@ -123,7 +123,7 @@ function pack(sources) {
 }
 function references(text, sources) {
     const ids = new Set(Array.from(text.matchAll(/\b(S[1-9]\d*)\b/g), m => m[1]));
-    return sources.filter(s => ids.has(s.id)).map(({ text, match, imports, ...ref }) => ref);
+    return sources.filter(s => ids.has(s.id)).map(({ text, match, imports, references, graphSnapshot, ...ref }) => ref);
 }
 async function checkSource(s) {
     const root = vscode.workspace.workspaceFolders?.find(f => f.uri.scheme === "file" && f.uri.fsPath === s.root);
@@ -229,7 +229,7 @@ class SourceSearch {
                 this.choices = result.index?.choices ?? [];
                 this.limited = !!result.limited;
             }
-            return (result.sources ?? []).map(item => ({ ...item, root: root.uri.fsPath, id: "S" + (++this.serial) }));
+            return (result.sources ?? []).map(item => ({ ...item, graphSnapshot: result.snapshot, root: root.uri.fsPath, id: "S" + (++this.serial) }));
         }
         finally {
             signal.removeEventListener("abort", stop);

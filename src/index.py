@@ -9,7 +9,9 @@ from heapq import heappop, heappush
 from threading import RLock
 from time import perf_counter
 
-from .retrieval import bind_edges, modules, propagate, words
+from .bindings import CallIndex, Facts, extract
+from .calltrace import module_names
+from .retrieval import call_names, connect, modules, propagate, words
 from .symbols import prioritize, reserve
 from .symptoms import FunctionSearch, functions
 from .workspace import SECRET, digest, editable
@@ -32,8 +34,25 @@ class Entry:
     direct_calls: list = field(default_factory=list)
     spans: list = field(default_factory=list)
     functions: list | None = None
+    facts: Facts = field(default_factory=Facts)
+    import_nodes: tuple = ()
+    call_names: tuple = ()
     parsed: bool = True
     excluded: bool = False
+
+
+def reconnect(path, entry, namespace):
+    entry.links.clear()
+    entry.imports.clear()
+    connect(
+        path,
+        entry.import_nodes,
+        entry.call_names,
+        namespace,
+        "graph",
+        lambda *args: entry.links.append(args),
+        lambda n, dest: entry.imports.add((n, dest)),
+    )
 
 
 def analyze(path, text, sha, namespace):
@@ -45,14 +64,10 @@ def analyze(path, text, sha, namespace):
     except (SyntaxError, RecursionError):
         entry.parsed = False
         return entry
-    bind_edges(
-        path,
-        tree,
-        namespace,
-        "graph",
-        lambda *args: entry.links.append(args),
-        lambda n, dest: entry.imports.add((n, dest)),
-    )
+    entry.facts = extract(path, tree)
+    entry.import_nodes = tuple(n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom)))
+    entry.call_names = tuple(call_names(tree))
+    reconnect(path, entry, namespace)
 
     spans = []
     stack = [(tree, (), None)]
@@ -106,12 +121,16 @@ class RepositoryIndex:
         self.postings = defaultdict(dict)
         self.edges = {}
         self.function_index = None
+        self.calls = CallIndex()
+        self.rebound = 0
         self.lock = RLock()
 
     def _refresh(self, files):
         hashes = {p: digest(files[p]) for p in sorted(files) if p.endswith(".py")}
         rebuild = hashes.keys() != self.entries.keys()
-        dirty = [p for p, h in hashes.items() if rebuild or self.entries[p].sha != h]
+        self.rebound = 0
+        removed = self.entries.keys() - hashes.keys()
+        dirty = [p for p, h in hashes.items() if p not in self.entries or self.entries[p].sha != h]
         if not dirty and not rebuild:
             return 0
         namespace = defaultdict(list)
@@ -131,6 +150,15 @@ class RepositoryIndex:
             self.entries[p] = entry
             for token, count in entry.frequencies.items():
                 self.postings[token][p] = count
+        if rebuild:
+            # Old file-level ranking also depends on the namespace. Relink cached facts only.
+            for p in hashes.keys() - replacements.keys():
+                reconnect(p, self.entries[p], namespace)
+        symbols = defaultdict(list)
+        for path in hashes:
+            for module in module_names(path):
+                symbols[module].append(path)
+        self.rebound = self.calls.refresh(self.entries, symbols, removed | set(dirty))
         links = defaultdict(dict)
         for p in hashes:
             for a, b, weight, label in self.entries[p].links:
@@ -251,11 +279,25 @@ class RepositoryIndex:
             choices = prioritize(error, self.entries, rows, anchors) if exact else []
             if include_imports:
                 for row in rows[:FILE_LIMIT]:
-                    row["imports"] = sorted(self.entries[row["path"]].imports)
+                    path = row["path"]
+                    row["imports"] = sorted(self.entries[path].imports)
+                    row["references"] = [
+                        {
+                            "at": at,
+                            "kind": kind,
+                            "path": site.path,
+                            "line": site.line,
+                            "name": site.name,
+                            "via": via,
+                            "sha": self.entries[site.path].sha,
+                        }
+                        for at, kind, site, via in self.calls.links(path, self.entries)
+                    ]
             stats = {
                 "files": len(self.entries),
                 "functions": sum(len(e.spans) for e in self.entries.values()),
                 "reparsed": dirty,
+                "rebound": self.rebound,
                 "excluded": sum(e.excluded for e in self.entries.values()),
                 "syntax_fallbacks": sum(not e.parsed for e in self.entries.values()),
             }

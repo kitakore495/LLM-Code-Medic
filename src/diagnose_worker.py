@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .calltrace import trace
 from .engine import diagnose, locate
+from .verify import snapshot_id
 from .workspace import SECRET, digest, editable, snapshot
 
 
@@ -45,6 +46,10 @@ def preview(files, query, budget, *, exact):
                     "sha": digest(files[path]),
                     "match": row["match"] if i == 0 else "",
                     "symbols": symbols,
+                    "references": [
+                        ref for ref in row["references"]
+                        if block["start"] <= ref["at"] <= block["end"]
+                    ][:12],
                 }
             )
     sources = (selected + remaining)[:12]
@@ -60,6 +65,7 @@ def preview(files, query, budget, *, exact):
         )
     return {
         "status": "CONTEXT" if sources else "NEEDS_INPUT",
+        "snapshot": snapshot_id(files),
         "sources": sources,
         "index": info["index"],
         "code_chars": sum(len(b["text"]) for b in sources),

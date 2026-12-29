@@ -10,6 +10,8 @@ export interface Change {
 }
 export interface Check { snapshot?:string; cases: Record<string, string>; }
 export interface Excerpt {
+    references?:{kind:"definition"|"caller";name:string;via:string;at:number;path:string;line:number;sha:string}[];
+    graphSnapshot?:string;
     symbols?:{name:string;complete:boolean;line:number}[];
     reads?:number[];
     calls?:{path:string;line:number;at:number}[];
