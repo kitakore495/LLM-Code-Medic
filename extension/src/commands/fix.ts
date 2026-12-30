@@ -535,6 +535,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             output.appendLine("Agent · "+d.action+" · "+d.reason+(d.fixed===undefined?"":" · 已修复 "+d.fixed+" · 剩余 "+d.remaining+" · 新失败 "+d.regressions));
         }
         for(const a of result.attempts??[]) {
+            if(a.rejection){output.appendLine("第 "+a.round+" 轮 · 编辑未进入测试 · "+(a.reason??a.rejection));}
             if(a.additional_ranges){output.appendLine("相比首轮新增的源码行 · "+(a.additional_ranges.join("、")||"无"));}
             if(a.ranges){output.appendLine("本轮源码范围 "+a.ranges.join("、"));}
             const model = a.served || a.model || a.estimate?.model || a.provider;

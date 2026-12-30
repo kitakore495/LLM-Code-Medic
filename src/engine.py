@@ -13,7 +13,7 @@ from .packing import covers, pack
 from .pricing import cost_summary, preview
 from .retrieval import context, rank
 from .verify import consistent, retry_feedback, run_tests, transitions, verdict
-from .workspace import SECRET, apply_edits, digest, snapshot
+from .workspace import SECRET, EditError, apply_edits, digest, snapshot
 
 _index = RepositoryIndex()
 
@@ -208,7 +208,7 @@ def checked_candidate(files, blocks, answer):
     candidate = apply_edits(files, allowed, answer["edits"])
     for edit in answer["edits"]:
         if not covers(blocks, edit):
-            raise ValueError("补丁超出已提供的上下文片段")
+            raise EditError("line_scope", "补丁超出已提供的上下文片段")
     change = changes(files, candidate)
     return candidate, change
 
@@ -468,6 +468,7 @@ def repair(
         try:
             candidate, change = checked_candidate(files, blocks, answer)
         except ValueError as exc:
+            attempt["rejection"] = exc.code if isinstance(exc, EditError) else "patch"
             if correct_noop and number < limit and unchanged_answer(files, blocks, answer["edits"]):
                 attempt.update(status="REJECTED", reason=str(exc))
                 result["decisions"].append(
@@ -500,6 +501,7 @@ def repair(
         signature = tuple(sorted((c["path"], c["after"]) for c in change))
         attempt["edited"] = [p for p, _ in signature]
         if signature in seen:
+            attempt["rejection"] = "duplicate"
             return stop("REJECTED", "候选内容重复，已跳过执行")
         seen.add(signature)
         emit("verify", number)

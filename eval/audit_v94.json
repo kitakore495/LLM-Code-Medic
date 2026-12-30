@@ -1,0 +1,322 @@
+{
+  "end_to_end": {
+    "cases": {
+      "counts": [
+        {
+          "mode": "single",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            false
+          ],
+          "posthoc_iterator": "failure"
+        },
+        {
+          "mode": "fixed",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            false
+          ],
+          "posthoc_iterator": "failure"
+        },
+        {
+          "mode": "frozen",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ],
+          "posthoc_iterator": "passed"
+        },
+        {
+          "mode": "agent",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ],
+          "posthoc_iterator": "passed"
+        }
+      ],
+      "bounds": [
+        {
+          "mode": "single",
+          "outcome": "visible_failure",
+          "tested": true,
+          "visible": false,
+          "fit": [
+            false
+          ]
+        },
+        {
+          "mode": "fixed",
+          "outcome": "unchanged",
+          "tested": true,
+          "visible": false,
+          "fit": [
+            false,
+            false
+          ]
+        },
+        {
+          "mode": "frozen",
+          "outcome": "unchanged",
+          "tested": false,
+          "visible": false,
+          "fit": [
+            false
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "unchanged",
+          "tested": false,
+          "visible": false,
+          "fit": [
+            false
+          ]
+        }
+      ],
+      "crlf": [
+        {
+          "mode": "single",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        },
+        {
+          "mode": "fixed",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        },
+        {
+          "mode": "frozen",
+          "outcome": "held_out_failure",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            false
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "held_out_failure",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            false
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "single": {
+        "tasks": 3,
+        "tested": 3,
+        "visible": 2,
+        "scoped": 3,
+        "fit": 1,
+        "outcomes": {
+          "accepted": 2,
+          "visible_failure": 1
+        }
+      },
+      "fixed": {
+        "tasks": 3,
+        "tested": 3,
+        "visible": 2,
+        "scoped": 3,
+        "fit": 1,
+        "outcomes": {
+          "accepted": 2,
+          "unchanged": 1
+        }
+      },
+      "frozen": {
+        "tasks": 3,
+        "tested": 2,
+        "visible": 2,
+        "scoped": 3,
+        "fit": 1,
+        "outcomes": {
+          "accepted": 1,
+          "unchanged": 1,
+          "held_out_failure": 1
+        }
+      },
+      "agent": {
+        "tasks": 3,
+        "tested": 2,
+        "visible": 2,
+        "scoped": 3,
+        "fit": 1,
+        "outcomes": {
+          "accepted": 1,
+          "unchanged": 1,
+          "held_out_failure": 1
+        }
+      }
+    }
+  },
+  "second_round": {
+    "cases": {
+      "insert": [
+        {
+          "mode": "fixed",
+          "outcome": "visible_failure",
+          "tested": true,
+          "visible": false,
+          "fit": [
+            false
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        }
+      ],
+      "delete": [
+        {
+          "mode": "fixed",
+          "outcome": "visible_failure",
+          "tested": true,
+          "visible": false,
+          "fit": [
+            false
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        }
+      ],
+      "cross": [
+        {
+          "mode": "fixed",
+          "outcome": "line_scope",
+          "tested": false,
+          "visible": false,
+          "fit": [
+            false
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        }
+      ],
+      "stall": [
+        {
+          "mode": "fixed",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "stopped",
+          "tested": false,
+          "visible": false,
+          "fit": []
+        }
+      ],
+      "counts": [
+        {
+          "mode": "fixed",
+          "outcome": "candidate_base",
+          "tested": false,
+          "visible": false,
+          "fit": [
+            true
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "candidate_base",
+          "tested": false,
+          "visible": false,
+          "fit": [
+            true
+          ]
+        }
+      ],
+      "bounds": [
+        {
+          "mode": "fixed",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        },
+        {
+          "mode": "agent",
+          "outcome": "accepted",
+          "tested": true,
+          "visible": true,
+          "fit": [
+            true
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "fixed": {
+        "tasks": 6,
+        "tested": 4,
+        "visible": 2,
+        "scoped": 6,
+        "fit": 3,
+        "outcomes": {
+          "visible_failure": 2,
+          "line_scope": 1,
+          "accepted": 2,
+          "candidate_base": 1
+        }
+      },
+      "agent": {
+        "tasks": 6,
+        "tested": 4,
+        "visible": 4,
+        "scoped": 5,
+        "fit": 5,
+        "outcomes": {
+          "accepted": 4,
+          "stopped": 1,
+          "candidate_base": 1
+        }
+      }
+    }
+  }
+}

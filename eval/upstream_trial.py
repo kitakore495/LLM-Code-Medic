@@ -104,6 +104,8 @@ def evaluate(case, files, root, mode, provider, responses, correct_noop=False):
         "status": result["status"],
         "reason": result.get("reason"),
         "requests": responses.requests.copy(),
+        "tested": any("check" in a for a in attempts),
+        "rejection": attempts[-1].get("rejection") if attempts else None,
         "served": [a.get("served") for a in attempts if a.get("generation_started")],
         "tokens": [actual_total(a) for a in attempts if a.get("generation_started")],
         "actions": [d["action"] for d in result.get("decisions", [])],

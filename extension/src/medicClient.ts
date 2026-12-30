@@ -89,7 +89,7 @@ export interface Result {
     decisions?:Decision[];
     attempts?: {
         ranges?:string[]; additional_ranges?:string[];
-        round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
+        round?:number; status?:string; reason?:string; rejection?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
         comparison?:Comparison; history_status?:string; estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
     }[];
     ranking?: {path: string; reason: string; score: number; definition: boolean; line?:number; match?:string}[];

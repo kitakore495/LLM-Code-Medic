@@ -80,9 +80,17 @@ def editable(path):
     )
 
 
+class EditError(ValueError):
+    """Stable validation code for clients and offline failure analysis."""
+
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(message)
+
+
 def apply_edits(files, allowed, edits):
     if not isinstance(edits, list) or not 1 <= len(edits) <= 12:
-        raise ValueError("需要 1–12 个编辑块")
+        raise EditError("protocol", "需要 1–12 个编辑块")
     changes = {}
     for edit in edits:
         if (
@@ -90,31 +98,38 @@ def apply_edits(files, allowed, edits):
             or set(edit) != {"path", "old", "new"}
             or not all(isinstance(v, str) for v in edit.values())
         ):
-            raise ValueError("编辑协议无效")
+            raise EditError("protocol", "编辑协议无效")
         p = edit["path"]
         if p not in allowed or p not in files or not editable(p):
-            raise ValueError("超出本次可编辑范围")
+            raise EditError("file_scope", "超出本次可编辑范围")
         source = files[p]
         eol = "\r\n" if "\r\n" in source else "\n"
         old, new = (edit[k].replace("\r\n", "\n").replace("\n", eol) for k in ("old", "new"))
-        if not old.strip() or old == new or source.count(old) != 1:
-            raise ValueError("旧文本必须唯一且修改有效")
+        if not old.strip():
+            raise EditError("blank", "旧文本不能为空")
+        if old == new:
+            raise EditError("unchanged", "新旧文本相同，没有产生修改")
+        matches = source.count(old)
+        if matches == 0:
+            raise EditError("absent", "原始文件中找不到指定旧文本")
+        if matches > 1:
+            raise EditError("ambiguous", "旧文本在原始文件中出现多次，需要更长的定位片段")
         start = source.index(old)
         changes.setdefault(p, []).append((start, start + len(old), new))
     if len(changes) > 3:
-        raise ValueError("超过 3 个文件")
+        raise EditError("limit", "超过 3 个文件")
     result = files.copy()
     for p, spans in changes.items():
         limit = len(files[p])
         for a, b, text in sorted(spans, reverse=True):
             if b > limit:
-                raise ValueError("编辑区间重叠")
+                raise EditError("overlap", "编辑区间重叠")
             result[p] = result[p][:a] + text + result[p][b:]
             limit = a
         if not result[p].strip() or result[p] == files[p]:
-            raise ValueError("空文件或无效修改")
+            raise EditError("invalid", "空文件或无效修改")
         try:
             compile(result[p].encode(), p, "exec")
         except (SyntaxError, ValueError) as exc:
-            raise ValueError("候选无法编译") from exc
+            raise EditError("compile", "候选无法编译") from exc
     return result
