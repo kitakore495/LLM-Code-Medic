@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
-import {Result,costLabel} from "./medicClient";
+import {Result,Change,costLabel} from "./medicClient";
 
 type Branch = {item: vscode.TreeItem; children: Branch[]};
 
@@ -28,8 +28,27 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
     private readonly changes = new vscode.EventEmitter<Branch|undefined>();
     readonly onDidChangeTreeData = this.changes.event;
     private nodes:Branch[]=[];
+    private shortcuts:Branch[]=[];
+
+    actions(id:string,diagnosis?:string,changes?:Change[],pending?:string,undo?:string){
+        const link=(action:string,label:string,icon:string,root:string)=>{
+            const node=branch(label,icon,path.basename(root));
+            node.item.tooltip=root;
+            node.item.command={command:id+"."+action,title:label};
+            return node;
+        };
+        this.shortcuts=[];
+        if(pending && changes){
+            const resume=link("resume","继续审查 · "+changes.length+" 个文件","diff",pending);
+            this.shortcuts.push(resume,link("discard","放弃待审补丁","close",pending));
+        }else{
+            if(diagnosis){this.shortcuts.push(link("continueFix","用本次诊断修复","tools",diagnosis));}
+            if(undo){this.shortcuts.push(link("undo","撤销上次补丁","discard",undo));}
+        }
+        this.changes.fire(undefined);
+    }
     getTreeItem(node:Branch) {return node.item;}
-    getChildren(node?:Branch) {return node?.children ?? this.nodes;}
+    getChildren(node?:Branch) {return node?.children ?? [...this.shortcuts,...this.nodes];}
     dispose() {this.changes.dispose();}
 
     state(title:string) {
@@ -45,6 +64,20 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
             path.basename(root));
         status.item.tooltip=root;
         rows.push(status);
+        if(result.baseline){
+            const counts=(test:Record<string,string>)=>Object.values(test).filter(v=>v==="failure").length;
+            const before=counts(result.baseline.cases);
+            const last=result.attempts?.at(-1);
+            rows.push(branch("失败用例","beaker",before+" → "+(last?.check?counts(last.check.cases):"末轮未验证")));
+        }
+        if(result.changes?.length){
+            rows.push(branch("补丁文件","diff",String(result.changes.length),result.changes.map(c=>
+                branch(c.path,c.warnings.length?"warning":"file-code",c.warnings.join(" · ")))));
+        }
+        for(const d of result.decisions??[]){
+            if(d.action==="locate"){continue;}
+            rows.push(branch("Agent · "+d.reason,"compass",d.fixed===undefined?"":"恢复 "+d.fixed+" · 剩余 "+d.remaining+" · 回归 "+d.regressions));
+        }
         if(result.meter){
             const m=result.meter;
             rows.push(branch("费用参考","info",costLabel(result.cost)));
@@ -105,7 +138,8 @@ export class EvidenceView implements vscode.TreeDataProvider<Branch>, vscode.Dis
                 for(const key of a.delta.remaining??[]){tests.push(branch(key,"error","仍失败"));}
                 for(const key of a.delta.regressions??[]){tests.push(branch(key,"warning","新增回归"));}
             }
-            if(a.reason){tests.push(branch(a.reason,"info"));}
+            if(a.additional_ranges?.length){tests.push(branch("新增源码行","diff-added",a.additional_ranges.join("、")));}
+            if(a.reason){tests.push(branch(a.reason,"info",a.rejection?"未执行编辑":""));}
             if(a.repeat_check){tests.push(branch(a.status==="VERIFIED"?"复测通过":"复测未通过","beaker"));}
             const title=(a.provider==="local"?"本地组合":"第 "+a.round+" 轮 · "+(a.served||a.model||a.provider||"离线回放"))+" · "+(a.status??"");
             rows.push(branch(title,"beaker",

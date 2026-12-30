@@ -221,7 +221,7 @@ smoke.run().then(async()=>{
     folder.uri=file(root);
     for(const d of ctx.subscriptions)d.dispose();
     console.log("MEDIC_REDUCE_COMMAND_OK MEDIC_RELATION_OK");
-    assert.equal(diffs,4);
+    assert.equal(diffs,8);
     assert.equal(lines.filter(l=>l.includes("failure → passed")).length,7);
     assert.deepEqual(lines.filter(l=>l==="LOCATED "||l==="VERIFIED "),["LOCATED ","LOCATED ","LOCATED ","VERIFIED ","VERIFIED "]);
     assert.ok(lines.some(l=>l.includes("重建 0")));

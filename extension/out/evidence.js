@@ -63,8 +63,31 @@ class EvidenceView {
     changes = new vscode.EventEmitter();
     onDidChangeTreeData = this.changes.event;
     nodes = [];
+    shortcuts = [];
+    actions(id, diagnosis, changes, pending, undo) {
+        const link = (action, label, icon, root) => {
+            const node = branch(label, icon, path.basename(root));
+            node.item.tooltip = root;
+            node.item.command = { command: id + "." + action, title: label };
+            return node;
+        };
+        this.shortcuts = [];
+        if (pending && changes) {
+            const resume = link("resume", "继续审查 · " + changes.length + " 个文件", "diff", pending);
+            this.shortcuts.push(resume, link("discard", "放弃待审补丁", "close", pending));
+        }
+        else {
+            if (diagnosis) {
+                this.shortcuts.push(link("continueFix", "用本次诊断修复", "tools", diagnosis));
+            }
+            if (undo) {
+                this.shortcuts.push(link("undo", "撤销上次补丁", "discard", undo));
+            }
+        }
+        this.changes.fire(undefined);
+    }
     getTreeItem(node) { return node.item; }
-    getChildren(node) { return node?.children ?? this.nodes; }
+    getChildren(node) { return node?.children ?? [...this.shortcuts, ...this.nodes]; }
     dispose() { this.changes.dispose(); }
     state(title) {
         this.nodes = [branch(title, "loading~spin")];
@@ -76,6 +99,21 @@ class EvidenceView {
         const status = branch(labels[result.status] ?? result.status, result.status === "VERIFIED" ? "pass" : result.status === "LOCATED" ? "search" : "warning", path.basename(root));
         status.item.tooltip = root;
         rows.push(status);
+        if (result.baseline) {
+            const counts = (test) => Object.values(test).filter(v => v === "failure").length;
+            const before = counts(result.baseline.cases);
+            const last = result.attempts?.at(-1);
+            rows.push(branch("失败用例", "beaker", before + " → " + (last?.check ? counts(last.check.cases) : "末轮未验证")));
+        }
+        if (result.changes?.length) {
+            rows.push(branch("补丁文件", "diff", String(result.changes.length), result.changes.map(c => branch(c.path, c.warnings.length ? "warning" : "file-code", c.warnings.join(" · ")))));
+        }
+        for (const d of result.decisions ?? []) {
+            if (d.action === "locate") {
+                continue;
+            }
+            rows.push(branch("Agent · " + d.reason, "compass", d.fixed === undefined ? "" : "恢复 " + d.fixed + " · 剩余 " + d.remaining + " · 回归 " + d.regressions));
+        }
         if (result.meter) {
             const m = result.meter;
             rows.push(branch("费用参考", "info", (0, medicClient_1.costLabel)(result.cost)));
@@ -148,8 +186,11 @@ class EvidenceView {
                     tests.push(branch(key, "warning", "新增回归"));
                 }
             }
+            if (a.additional_ranges?.length) {
+                tests.push(branch("新增源码行", "diff-added", a.additional_ranges.join("、")));
+            }
             if (a.reason) {
-                tests.push(branch(a.reason, "info"));
+                tests.push(branch(a.reason, "info", a.rejection ? "未执行编辑" : ""));
             }
             if (a.repeat_check) {
                 tests.push(branch(a.status === "VERIFIED" ? "复测通过" : "复测未通过", "beaker"));

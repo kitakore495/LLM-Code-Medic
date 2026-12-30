@@ -45,7 +45,8 @@ function preview(sources,choices=[]){
     const list=document.createElement("details");
     list.open=true;
     list.append(summary);
-    if(sources.some(s=>s.symbols?.length) && sources.some(s=>!s.symbols?.length)){
+    const direct=s=>s.symbols?.some(symbol=>!symbol.route);
+    if(sources.some(direct) && sources.some(s=>!direct(s))){
         list.append(action("只留定义片段","definitions"));
     }
     list.append(action("全部移除","discard"));
@@ -107,7 +108,7 @@ window.addEventListener("message",({data:s})=>{
     live=undefined;
     thread.replaceChildren();
     if(!s.history.length && !s.busy){
-        entry("Code Medic","描述需求后点击「为修改检索」，检查片段后生成修改。保存后可接续上次改动。\n\n仓库片段仅附加到本轮。发送前可检查问题、代码和历史。","welcome");
+        entry("Code Medic","遇到失败测试？先点「只读诊断」，从修复记录继续。想试用时，可在更多工具中打开离线示例。\n\n仓库片段仅附加到本轮。发送前可检查问题、代码和历史。","welcome");
     }
     for(const turn of s.history){
         const body=entry(turn.role==="user"?"你":"Code Medic",turn.content,turn.role);
@@ -133,7 +134,7 @@ window.addEventListener("message",({data:s})=>{
     el("status").textContent=s.status;
     el("status").className=s.configured===false?"warn":"";
     el("health").disabled=s.checking;
-    for(const id of ["diagnose","fix","undo","challenge","review","report"]){el(id).disabled=s.busy;}
+    for(const id of ["diagnose","fix","resume","undo","challenge","review","report","sample"]){el(id).disabled=s.busy;}
     el("note").textContent=s.note;
     el("clip").hidden=el("remove").hidden=!s.selection;
     el("label").textContent="选区快照 · "+s.selection.length+" 字符";
@@ -172,5 +173,5 @@ draft.onkeydown=e=>{
     }
 };
 el("health").onclick=()=>send("health");
-for(const action of ["diagnose","fix","undo","challenge","review","report"]){el(action).onclick=()=>send("tool",{action});}
+for(const action of ["diagnose","fix","resume","undo","challenge","review","report","sample"]){el(action).onclick=()=>send("tool",{action});}
 send("ready");

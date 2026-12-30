@@ -3,7 +3,8 @@ const vscode = require("vscode");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const {register} = require("./out/commands/fix");
+const installed=vscode.version && vscode.extensions.getExtension("kitakore.llm-code-medic");
+const {register} = require(installed?path.join(installed.extensionPath,"out","commands","fix"):"./out/commands/fix");
 exports.run = async function() {
     const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-checkout");
@@ -16,13 +17,14 @@ exports.run = async function() {
     }
     const items = ["rates","receipt"].map(n=>vscode.Uri.file(path.join(root,"shop",n+".py")));
     const originals = items.map(uri=>fs.readFileSync(uri.fsPath,"utf8"));
-    const ctx={extensionPath:__dirname,subscriptions:[]};
-    let source="replay-feedback";
+    const ctx={extensionPath:installed?installed.extensionPath:__dirname,subscriptions:[],
+        extensionMode:installed?.extensionMode??(installed?vscode.ExtensionMode.Production:undefined)};
+    let source="replay-feedback",pickCount=0,lastValue;
     let confirm="放弃", errors=[], interfere=false;
     let asked=false, changeTest=false;
     const view=register(ctx,{
-        showInputBox:async opts=>opts.value===""?"delivery fee":"threshold",
-        showQuickPick:async opts=>opts.includes("replay")?source:"gemini",
+        showInputBox:async opts=>{lastValue=opts.value;return opts.value===""?"delivery fee":"threshold";},
+        showQuickPick:async opts=>{pickCount++;return opts.includes("replay")?source:"gemini";},
         showWarningMessage:async(msg,opts)=>{
             if(opts.detail){asked=true;assert.equal(opts.detail,"delivery fee");return undefined;}
             return "继续";
@@ -74,8 +76,17 @@ exports.run = async function() {
         await require("./chat-smoke.cjs").run(editor);
         await vscode.commands.executeCommand("medic.evidence.focus");
     }
-    await command("fix");
+    assert.ok(view.getChildren().some(n=>n.item.command?.command==="medic-test.continueFix"));
+    confirm=undefined;
+    await command("continueFix");
+    assert.equal(lastValue,"delivery fee");
     assert.deepEqual(errors,[]);
+    assert.ok(view.getChildren().some(n=>n.item.command?.command==="medic-test.resume"));
+    const count=pickCount;
+    confirm="放弃";
+    await command("resume");
+    assert.equal(pickCount,count);
+    assert.ok(!view.getChildren().some(n=>n.item.command?.command==="medic-test.resume"));
     assert.deepEqual(await read(), originals);
     const attempts=view.getChildren().filter(n=>n.item.label.startsWith("第 "));
     assert.equal(attempts.length,2);
@@ -83,8 +94,12 @@ exports.run = async function() {
     assert.ok(attempts[1].item.label.includes("VERIFIED"));
     assert.ok(attempts[1].children.some(n=>n.item.label==="复测通过"));
     source="replay-combine";
-    confirm="应用全部";
+    confirm="稍后审查";
     await command("fix");
+    assert.deepEqual(await read(),originals);
+    confirm="应用全部";
+    await command("resume");
+    assert.ok(view.getChildren().some(n=>n.item.command?.command==="medic-test.undo"));
     assert.deepEqual(errors,[]);
     assert.ok(view.getChildren().some(n=>n.item.label==="本地组合 · VERIFIED"));
     source="replay";
@@ -97,6 +112,18 @@ exports.run = async function() {
             const doc=await vscode.workspace.openTextDocument(uri);
             if(doc.isDirty) assert.ok(await doc.save());
         }
+        confirm="稍后审查";
+        await command("fix");
+        const tests=path.join(root,"tests","test_delivery.py");
+        const saved=fs.readFileSync(tests);
+        fs.appendFileSync(tests,"\n# stale pending\n");
+        confirm="应用全部";
+        await command("resume");
+        assert.match(errors.pop(),/测试已改变/);
+        assert.ok(!view.getChildren().some(n=>n.item.command?.command==="medic-test.resume"));
+        assert.deepEqual(await read(),originals);
+        fs.writeFileSync(tests,saved);
+        console.log("MEDIC_PENDING_OK");
         changeTest=true;
         await command("fix");
         assert.equal(errors.length,1);

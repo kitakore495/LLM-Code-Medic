@@ -1,8 +1,8 @@
 {
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
-    "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "9.4.0",
+    "description": "Locate Python failures, verify multi-file repairs and review changes before applying.",
+    "version": "10.0.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -29,6 +29,10 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {"command":"llm-code-medic.sample","title":"Code Medic: 在新窗口打开离线示例"},
+            {"command":"llm-code-medic.continueFix","title":"Code Medic: 用本次诊断修复","enablement":"isWorkspaceTrusted"},
+            {"command":"llm-code-medic.resume","title":"Code Medic: 继续审查补丁","enablement":"isWorkspaceTrusted"},
+            {"command":"llm-code-medic.discard","title":"Code Medic: 放弃待审补丁","enablement":"isWorkspaceTrusted"},
             {"command":"llm-code-medic.clearUsage","title":"Code Medic: 清空本地修复用量历史"},
             {
                 "command":"llm-code-medic.review",
@@ -156,12 +160,10 @@
         },
         "views": {
             "medic-assistant":[
-                {"id":"medic.chat","name":"编程助手","type":"webview"}
-            ],
-            "explorer": [
+                {"id":"medic.chat","name":"编程助手","type":"webview"},
                 {
                     "id": "medic.evidence",
-                    "name": "Code Medic",
+                    "name": "修复记录",
                     "visibility": "visible"
                 }
             ]
@@ -169,7 +171,7 @@
         "viewsWelcome": [
             {
                 "view": "medic.evidence",
-                "contents": "选择报错文本，或输入 Python 符号名。\\n[按故障描述查找](command:llm-code-medic.symptom)\n[只读诊断](command:llm-code-medic.diagnose)\\n[验证并预览修复](command:llm-code-medic.fix)"
+                "contents": "先定位再修复。验证后可稍后审查。\n[在新窗口打开离线示例](command:llm-code-medic.sample)\n[按故障描述查找](command:llm-code-medic.symptom)\n[只读诊断](command:llm-code-medic.diagnose)\n[验证并预览修复](command:llm-code-medic.fix)"
             }
         ],
         "configuration": {

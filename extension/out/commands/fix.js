@@ -43,8 +43,7 @@ const evidence_1 = require("../evidence");
 const sources_1 = require("../sources");
 const setup_1 = require("../setup");
 const medicClient_1 = require("../medicClient");
-const hash = (text) => (0, node_crypto_1.createHash)("sha256").update(text, "utf8").digest("hex");
-const full = (doc) => new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
+const patchSession_1 = require("../patchSession");
 const summary = (test) => {
     const states = Object.values(test?.cases ?? {});
     return ["passed", "failure", "skipped"].map(k => k + " " + states.filter(x => x === k).length).join(" / ");
@@ -53,7 +52,11 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
     const output = vscode.window.createOutputChannel("Code Medic");
     const reports = new reviewReport_1.ReviewReports();
     const previews = new Map();
-    let undo = [];
+    const patches = new patchSession_1.PatchSession(ctx, id, previews);
+    let diagnosis;
+    function refresh() {
+        view.actions(id, diagnosis?.root, patches.pending?.result.changes, patches.pending?.root, patches.undoRoot);
+    }
     let busy = false;
     const worker = new medicClient_1.DiagnosticWorker(ctx);
     const view = new evidence_1.EvidenceView();
@@ -69,27 +72,27 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
     ctx.subscriptions.push(output, vscode.workspace.registerTextDocumentContentProvider(id, {
         provideTextDocumentContent(uri) { return previews.get(uri.toString()); }
     }));
-    async function apply(items, reverse = false) {
-        const edit = new vscode.WorkspaceEdit();
-        for (const { doc, change, old, version, savedVersion } of items) {
-            if (doc.isClosed || doc.version !== (reverse ? savedVersion : version) ||
-                hash(doc.getText()) !== (reverse ? change.after : change.before)) {
-                throw new Error("文件已改变或关闭，为保护新编辑已停止");
+    async function inspectPending() {
+        const pending = patches.pending;
+        if (!pending) {
+            throw new Error("没有待审补丁，请先验证修复");
+        }
+        const { root, result, notice } = pending;
+        try {
+            await patches.validate(root, result);
+            view.show(root, result);
+            const items = await patches.preview(root, result.changes);
+            for (const { change } of items) {
+                for (const warning of change.warnings) {
+                    output.appendLine(change.path + "  " + warning);
+                }
             }
-            edit.replace(doc.uri, full(doc), reverse ? old : change.text);
+            await applyReviewed(patches.folder(root), items, result, notice, [], true);
         }
-        if (!await vscode.workspace.applyEdit(edit)) {
-            throw new Error("编辑未完成，请核对编辑器状态");
+        catch (e) {
+            patches.pending = undefined;
+            throw e;
         }
-        undo = reverse ? [] : items;
-        for (const item of items) {
-            item.savedVersion = item.doc.version;
-            if (hash(item.doc.getText()) !== (reverse ? item.change.before : item.change.after)) {
-                throw new Error("编辑内容与预期不符，请使用编辑器撤销并检查差异");
-            }
-        }
-        view.mark(reverse ? "已撤销补丁" : "已应用至编辑器");
-        dialogs.showInformationMessage(reverse ? "已撤销本次补丁" : "补丁已写入编辑器。核对并保存后，在 Git 暂存要提交的文件，再点侧栏「提交前审查」");
     }
     async function challenge(root, request, scope, examples = [], detail = "", known, flow) {
         const invoke = (req) => (0, medicClient_1.run)(ctx, ["challenge", root, "--trusted"], JSON.stringify(req));
@@ -299,11 +302,37 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             void dialogs.showInformationMessage("已清空本地修复用量历史");
             return;
         }
-        if (action === "undo") {
-            if (!undo.length) {
-                throw new Error("本次会话没有可撤销的补丁");
+        if (action === "resume") {
+            return inspectPending();
+        }
+        if (action === "discard") {
+            if (!patches.pending) {
+                return;
             }
-            return apply(undo, true);
+            patches.pending = undefined;
+            view.mark("已放弃，未写入");
+            return;
+        }
+        if (action === "undo") {
+            if (patches.pending) {
+                throw new Error("请先处理待审补丁");
+            }
+            await patches.undo();
+            view.mark("已撤销补丁");
+            void dialogs.showInformationMessage("已撤销本次补丁");
+            return;
+        }
+        const follow = action === "continueFix" ? diagnosis : undefined;
+        if (action === "continueFix" && !follow) {
+            throw new Error("请先执行只读诊断");
+        }
+        if (follow) {
+            patches.folder(follow.root);
+            uri = vscode.Uri.file(path.join(follow.root, follow.focus));
+            action = "fix";
+        }
+        if (action === "fix" && patches.pending) {
+            throw new Error("有待审补丁，请先在修复记录中继续审查或放弃");
         }
         const target = uri?.fsPath ? uri : vscode.window.activeTextEditor?.document.uri;
         const folder = (target && vscode.workspace.getWorkspaceFolder(target)) ?? vscode.workspace.workspaceFolders?.[0];
@@ -311,6 +340,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             throw new Error("请先打开本地 Python 项目");
         }
         const root = folder.uri.fsPath;
+        if (follow && root !== follow.root) {
+            throw new Error("诊断项目已改变，请重新定位");
+        }
         const focus = target && target.fsPath.endsWith(".py") && vscode.workspace.getWorkspaceFolder(target) === folder ?
             path.relative(root, target.fsPath).split(path.sep).join("/") : "";
         const repair = action === "fix";
@@ -326,7 +358,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             if (!focus || !editor || editor.document.uri.toString() !== target?.toString()) {
                 throw new Error("请打开目标 Python 文件");
             }
-            const sha = hash(editor.document.getText());
+            const sha = (0, patchSession_1.hash)(editor.document.getText());
             const name = await dialogs.showInputBox({ prompt: "当前文件中的公开同步函数名，接收一个位置参数" });
             if (!name) {
                 return;
@@ -555,14 +587,14 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const selection = editor.selection;
             const start = selection.isEmpty ? 1 : selection.start.line + 1;
             const end = selection.isEmpty ? editor.document.lineCount : selection.end.line + (selection.end.character === 0 ? 0 : 1);
-            const msg = await challenge(root, { path: focus, sha: hash(editor.document.getText()), start, end }, focus + " L" + start + "–" + end);
+            const msg = await challenge(root, { path: focus, sha: (0, patchSession_1.hash)(editor.document.getText()), start, end }, focus + " L" + start + "–" + end);
             void dialogs.showInformationMessage(msg);
             return;
         }
         const selection = editor && editor.document.uri.toString() === target?.toString() &&
             !editor.selection.isEmpty ? editor.document.getText(editor.selection).slice(0, 6000) : "";
         let error = !repair && !describe && selection ? selection : await dialogs.showInputBox({
-            prompt: describe ? "描述故障，尽量使用源码语言，例如 delivery fee for free orders" : "输入报错或符号名。修复模式会运行 pytest", value: describe ? "" : focus
+            prompt: describe ? "描述故障，尽量使用源码语言，例如 delivery fee for free orders" : "输入报错或符号名。修复模式会运行 pytest", value: follow?.query ?? (describe ? "" : focus)
         });
         if (error === undefined) {
             return;
@@ -670,6 +702,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const choice = await dialogs.showWarningMessage(q.model + " · 修复预算 " + q.round + "/" + q.rounds, { modal: true, detail }, ...choices);
             return choice === "释放重试预留" ? "release" : choice === "发送本轮" ? "send" : choice === "按预算选取" ? "fit" : choice === "缩减后重估" ? "shrink" : "cancel";
         }) : worker.query(root, focus, query, budget, describe ? "symptom" : "focused"));
+        diagnosis = (!repair && result.status === "LOCATED") ? { root, focus, query } : undefined;
         view.show(root, result);
         if (id === "llm-code-medic") {
             await vscode.commands.executeCommand("medic.evidence.focus").then(undefined, () => undefined);
@@ -752,64 +785,40 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         if (result.status !== "VERIFIED" || !result.changes?.length) {
             return;
         }
-        const items = await preview(root, result.changes);
-        await applyReviewed(folder, items, result, "请检查所有 Diff");
+        patches.pending = { root, result, notice: "验证通过，请检查所有 Diff" };
+        await inspectPending();
     }
-    async function preview(root, changes) {
-        const items = [];
-        for (const change of changes) {
-            const file = path.resolve(root, change.path);
-            const rel = path.relative(await (0, promises_1.realpath)(root), await (0, promises_1.realpath)(file));
-            if (rel.startsWith("..") || path.isAbsolute(rel)) {
-                throw new Error("路径超出工作区");
-            }
-            const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
-            if (doc.isDirty || hash(doc.getText()) !== change.before || hash(await (0, promises_1.readFile)(file, "utf8")) !== change.before ||
-                hash(change.text) !== change.after) {
-                throw new Error("基线冲突或编码不兼容，已停止");
-            }
-            items.push({ doc, old: doc.getText(), version: doc.version, change });
-            const preview = vscode.Uri.from({ scheme: id, path: "/" + (0, node_crypto_1.randomUUID)() + "/" + change.path });
-            previews.set(preview.toString(), change.text);
-            for (const warning of change.warnings) {
-                output.appendLine(change.path + "  " + warning);
-            }
-            await vscode.commands.executeCommand("vscode.diff", doc.uri, preview, "Code Medic · " + change.path, { preview: false });
-        }
-        return items;
-    }
-    async function applyReviewed(folder, items, result, notice, examples = []) {
+    async function applyReviewed(folder, items, result, notice, examples = [], defer = false) {
         const root = folder.uri.fsPath;
         const alerts = items.flatMap(item => item.change.warnings.map(w => item.change.path + " · " + w));
         if (alerts.length) {
             notice += "。审查提示 " + alerts.length + " 条，" + alerts[0];
         }
-        let confirm = await dialogs.showInformationMessage(notice + "，确认后写入 " + items.length + " 个文件", "应用全部", "检查测试盲区", "放弃");
+        const options = ["应用全部", "检查测试盲区", ...(defer ? ["稍后审查"] : []), "放弃"];
+        let confirm = await dialogs.showInformationMessage(notice + "，确认后写入 " + items.length + " 个文件", ...options);
         if (confirm === "检查测试盲区") {
             const summary = await challenge(root, { snapshot: result.baseline?.snapshot,
                 changes: items.map(({ change: { path, text, after } }) => ({ path, text, after })) }, "候选补丁中新增或修改的行", examples);
             confirm = await dialogs.showInformationMessage(notice + "。" + summary + "。仍要应用吗？", "应用全部", "放弃");
         }
         if (confirm === "应用全部") {
-            const current = await (0, medicClient_1.run)(ctx, ["snapshot", root], "");
-            if (!result.baseline?.snapshot || result.baseline.snapshot !== current.snapshot) {
-                throw new Error("工作区代码或测试已改变，请重新验证");
-            }
-            if (vscode.workspace.textDocuments.some(d => d.isDirty && vscode.workspace.getWorkspaceFolder(d.uri) === folder)) {
-                throw new Error("文件已改变，请保存后重新验证");
-            }
-            for (const item of items) {
-                if (hash(await (0, promises_1.readFile)(item.doc.uri.fsPath, "utf8")) !== item.change.before) {
-                    throw new Error("磁盘内容已改变，停止应用");
-                }
-            }
-            await apply(items);
+            await patches.commit(root, items, result);
+            view.mark("已应用至编辑器");
+            void dialogs.showInformationMessage("补丁已写入编辑器。可撤销，核对后再保存。");
             return true;
         }
+        if (defer && confirm !== "放弃") {
+            view.mark("待审查，尚未写入");
+            return false;
+        }
+        patches.pending = undefined;
         view.mark("已放弃，未写入");
         return false;
     }
     async function design(task, sources, provider, checks) {
+        if (patches.pending) {
+            throw new Error("请先处理待审补丁");
+        }
         if (busy) {
             throw new Error("已有诊断或修改正在进行");
         }
@@ -861,7 +870,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             if (proposal.status !== "PROPOSED" || !proposal.changes?.length || !proposal.edits) {
                 return proposal.reason || "没有可用修改";
             }
-            const items = await preview(root, proposal.changes);
+            const items = await patches.preview(root, proposal.changes);
             const consent = await dialogs.showInformationMessage("请先审查全部 Diff。验证将在临时副本以本机权限运行补丁和测试。验收样例 " + acceptance.length + " 条。", "运行验证", "放弃");
             if (consent !== "运行验证") {
                 view.mark("已放弃，未执行候选");
@@ -890,9 +899,10 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         }
         finally {
             busy = false;
+            refresh();
         }
     }
-    for (const action of ["fix", "diagnose", "symptom", "suggest", "undo", "challenge", "reduce", "relation", "staged", "replay", "review", "report", "clearUsage"]) {
+    for (const action of ["resume", "discard", "continueFix", "fix", "diagnose", "symptom", "suggest", "undo", "challenge", "reduce", "relation", "staged", "replay", "review", "report", "clearUsage"]) {
         ctx.subscriptions.push(vscode.commands.registerCommand(id + "." + action, async (uri) => {
             if (busy) {
                 return;
@@ -907,6 +917,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             }
             finally {
                 busy = false;
+                refresh();
             }
         }));
     }

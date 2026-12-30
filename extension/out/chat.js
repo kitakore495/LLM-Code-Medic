@@ -289,7 +289,7 @@ class Chat {
             await this.inspect();
             return;
         }
-        if (m.type === "tool" && !this.active && !this.editing && ["diagnose", "fix", "undo", "challenge", "review", "report"].includes(m.action)) {
+        if (m.type === "tool" && !this.active && !this.editing && ["diagnose", "fix", "resume", "undo", "challenge", "review", "report", "sample"].includes(m.action)) {
             await vscode.commands.executeCommand("llm-code-medic." + m.action);
             return;
         }
@@ -414,7 +414,7 @@ class Chat {
             return this.retrieve(this.draft);
         }
         if (m.type === "definitions") {
-            const selected = this.sources.filter(s => s.symbols?.length);
+            const selected = this.sources.filter(s => s.symbols?.some(symbol => !symbol.route));
             if (!selected.length) {
                 return;
             }
@@ -624,7 +624,7 @@ function html(nonce, source, css, js) {
         '<header><select id="provider" aria-label="服务商"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select>' +
         '<button id="clear">新对话</button></header>' +
         '<div class="engine"><small role="status" id="status"></small><button id="health" title="重新检查本机引擎与模型配置">自检</button></div>' +
-        '<nav aria-label="仓库工具"><button id="diagnose">只读诊断</button><button id="fix">验证修复</button><button id="challenge">测试盲区</button><button id="undo">撤销补丁</button><button id="review">提交前审查</button><button id="report">审查报告</button></nav>' +
+        '<nav aria-label="修复流程"><button id="diagnose" title="只读定位，不执行测试">只读诊断</button><button id="fix" title="复现测试并验证修改">验证修复</button><button id="resume" title="重新打开待审补丁，不重复请求模型">继续审查</button></nav><details id="tools"><summary>离线示例与更多工具</summary><nav aria-label="仓库工具"><button id="sample">离线示例</button><button id="undo">撤销补丁</button><button id="challenge">测试盲区</button><button id="review">提交前审查</button><button id="report">审查报告</button></nav></details>' +
         '<main id="thread" role="log"></main>' +
         '<footer><div id="note" role="status"></div><section id="sources" hidden></section><details id="clip" hidden><summary id="label"></summary><pre id="code"></pre></details>' +
         '<div class="actions"><select id="mode" aria-label="任务类型"><option value="repo">问仓库</option><option value="edit">改代码</option><option value="local">本地定位</option><option value="chat">普通聊天</option></select><small id="phase"></small></div>' +

@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"9.4.0");
+    assert.equal(extension?.packageJSON.version,"10.0.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,11 +17,19 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"9.4","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"10.0","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
     assert.ok(status.ready,status.reason);
+    const {sampleCopy}=require(path.join(location,"sample"));
+    const {runtime}=require(path.join(location,"setup"));
+    const sample=await sampleCopy(runtime({extensionPath:extension.extensionPath,extensionMode:vscode.ExtensionMode.Production}).engine);
+    assert.deepEqual(require("node:fs").readdirSync(sample).sort(),["shop","tests"]);
+    for(const name of ["resume","discard","continueFix","sample"]){
+        assert.ok((await vscode.commands.getCommands()).includes("llm-code-medic."+name));
+    }
+    console.log("MEDIC_WORKSPACE_OK");
     assert.deepEqual(Object.keys(status.providers).sort(),["deepseek","gemini"]);
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
     assert.equal(path.basename(root),"medic-smoke-feature");

@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "9.4"
+VERSION = "10.0"
 
 
 def inspect_engine():
@@ -44,6 +44,40 @@ def inspect_engine():
     return report
 
 
+def self_test(root):
+    """Run only the bundled checkout fixture, with no model request or workspace writes."""
+    from .engine import repair
+    from .workspace import snapshot
+
+    sample = root / "examples" / "checkout"
+    original = snapshot(sample)
+    answers = json.loads((sample / "retry.json").read_text("utf-8-sig"))
+    result = repair(sample, "delivery_fee", trusted=True, agent=True, attempts=2, replay=answers)
+    attempts = result["attempts"]
+    baseline = result["baseline"]["cases"]
+    after = attempts[-1].get("check", {}).get("cases", {}) if attempts else {}
+    changed = sorted(c["path"] for c in result["changes"])
+    intact = original == snapshot(sample)
+    ok = (
+        result["status"] == "VERIFIED"
+        and len(attempts) == 2
+        and [d["action"] for d in result["decisions"]] == ["locate", "retry"]
+        and list(baseline.values()).count("failure") == 2
+        and len(baseline) == 4
+        and after == dict.fromkeys(baseline, "passed")
+        and changed == ["shop/rates.py", "shop/receipt.py"]
+        and intact
+    )
+    return {
+        "ok": ok,
+        "rounds": len(attempts),
+        "failed_before": list(baseline.values()).count("failure"),
+        "passed_after": list(after.values()).count("passed"),
+        "files": len(changed),
+        "intact": intact,
+    }
+
+
 def bind(root, home):
     target = home / ".llm-code-medic" / "engine.json"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -54,9 +88,24 @@ def bind(root, home):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bind", action="store_true", help="Use this engine for the installed VSIX")
+    parser.add_argument(
+        "--bind", action="store_true", help="Use this engine for the installed VSIX"
+    )
+    parser.add_argument(
+        "--self-test", action="store_true", help="Execute the trusted bundled example offline"
+    )
     args = parser.parse_args()
     report = inspect_engine()
+    if args.self_test:
+        if report["ready"]:
+            try:
+                report["sample"] = self_test(ROOT)
+            except (OSError, ValueError, ImportError, KeyError, TypeError) as exc:
+                report["sample"] = {"ok": False, "error": type(exc).__name__}
+            report["ready"] = report["sample"]["ok"]
+        if not report["ready"]:
+            print(json.dumps(report))
+            raise SystemExit(1)
     if args.bind:
         if not report["ready"] or Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
             parser.error("Run with the project's .venv Python 3.12+ after installing requirements")
