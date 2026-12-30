@@ -5,6 +5,7 @@ from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
+from .agent import decide, ranges
 from .budget import actual_total, estimate, meter, reconcile
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
@@ -246,6 +247,7 @@ def repair(
     fit_context=False,
     reserve_retry=False,
     usage_history=None,
+    agent=False,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -262,6 +264,8 @@ def repair(
         if progress:
             progress({"stage": stage, "round": number})
 
+    if agent and (combine or variant != "focused"):
+        raise ValueError("Agent 使用独立的检索策略，不支持组合或其他 variant")
     limit = min(2, max(1, attempts))
     if replay is not None:
         answers = replay if isinstance(replay, list) else [replay]
@@ -282,6 +286,8 @@ def repair(
         "attempts": [],
         "changes": [],
     }
+    if agent:
+        result.update(variant="agent", decisions=[])
     if before.get("error") or before["exit"] != 1 or "failure" not in before["cases"].values():
         result["reason"] = before.get("error", "没有复现失败断言")
         return result
@@ -292,7 +298,19 @@ def repair(
             return {**result, "reason": "基线复测不一致或执行异常，已停止生成"}
     emit("locate")
     failure = error[:1500] + "\n" + before["trace"]
-    info, blocks = locate(files, failure, variant, focus, budget)
+
+    def initial(cap):
+        if agent:
+            return locate(
+                files, failure, "symptom", focus, cap, exact=True, graph_hops=2, strategy="full"
+            )
+        return locate(files, failure, variant, focus, cap)
+
+    info, blocks = initial(budget)
+    if agent:
+        result["decisions"].append(
+            {"action": "locate", "reason": "根据基线失败、任务描述和调用关系定位"}
+        )
     result.update(info)
     if not any(b["editable"] for b in blocks):
         return {**result, "status": "NEEDS_INPUT", "reason": "没有找到可编辑证据"}
@@ -342,6 +360,9 @@ def repair(
                 if usage_history is not None:
                     quote["forecast"] = usage_history.forecast(provider, quote)
                 quote["price"] = preview(provider, quote)
+                if agent:
+                    quote["decision"] = result["decisions"][-1]
+                    quote["ranges"] = ranges(payload["files"])
                 attempt["estimate"] = quote
                 if fit_context and quote["can_fit"]:
                     decision = "fit"
@@ -367,14 +388,15 @@ def repair(
                         if signal.strip():
                             refreshed, _ = locate(files, signal, variant, "", budget)
                             selection_info = {**info, "ranking": refreshed["ranking"]}
+                    anchors = list(required)
+                    if agent and (anchor := quote["decision"].get("anchor")):
+                        anchors.append(anchor)
                     selected = pack(
-                        files, selection_info, payload, provider, allowance, required=required
+                        files, selection_info, payload, provider, allowance, required=anchors
                     )
                     if not selected:
                         if required:
-                            return stop(
-                                "BUDGET", "剩余额度放不下首轮修改原文与失败反馈，本轮未发送"
-                            )
+                            return stop("BUDGET", "剩余额度放不下必要源码与失败反馈，本轮未发送")
                         return stop("BUDGET", "没有能放入预算的可编辑片段，本轮未发送")
                     attempt["packed"] = {
                         "before": quote["reserved"],
@@ -393,9 +415,7 @@ def repair(
                     payload = {**payload, "files": blocks}
                     continue
                 if decision == "shrink" and quote["can_shrink"]:
-                    smaller, selected = locate(
-                        files, failure, variant, focus, info["code_chars"] // 2
-                    )
+                    smaller, selected = initial(info["code_chars"] // 2)
                     if not any(b["editable"] for b in selected):
                         return stop("BUDGET", "缩减后没有可编辑的代码，已停止发送")
                     attempt.pop("packed", None)
@@ -425,6 +445,9 @@ def repair(
                     attempt["history_status"] = usage_history.record(provider, quote, attempt)
         else:
             answer = answers[number - 1]
+        if agent:
+            attempt["ranges"] = ranges(blocks)
+            attempt["code_chars"] = info["code_chars"]
         if not isinstance(answer, dict) or not answer.get("edits"):
             return stop("NEEDS_INPUT", "缺少可用修复依据")
         try:
@@ -461,5 +484,25 @@ def repair(
         if not (delta["remaining"] or delta["regressions"]) or number >= limit:
             return stop("REJECTED", "候选未通过验证，已停止")
         emit("feedback", number)
-        payload = {**payload, "feedback": retry_feedback(delta, answer["edits"], after)}
+        if agent:
+            decision, info, blocks = decide(
+                files,
+                info,
+                blocks,
+                answer["edits"],
+                delta,
+                after.get("trace", ""),
+                locate,
+                before["trace"],
+            )
+            result["decisions"].append(decision)
+            emit(decision["action"], number)
+            if decision["action"] == "stop":
+                return stop("REJECTED", decision["reason"])
+            result.update(info)
+        payload = {
+            **payload,
+            "files": blocks,
+            "feedback": retry_feedback(delta, answer["edits"], after),
+        }
     return result

@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"8.5.0");
+    assert.equal(extension?.packageJSON.version,"9.0.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"8.5","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"9.0","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -91,6 +91,11 @@ exports.run=async()=>{
         }finally{chat.dispose();}
         const checkout=path.join(root,"..","budget-sample");
         require("node:fs").cpSync(path.resolve(__dirname,"../examples/checkout"),checkout,{recursive:true,errorOnExist:true,force:false});
+        const agent=await run(client,["repair",checkout,"--agent","--trusted","--replay",path.join(checkout,"retry.json")],"threshold");
+        assert.equal(agent.status,"VERIFIED");
+        assert.equal(agent.decisions[1].action,"retry");
+        assert.ok(agent.attempts[1].ranges.length);
+        console.log("MEDIC_AGENT_INSTALLED_OK");
         const budgetResult=await run(client,["repair",checkout,"--provider","gemini","--trusted","--usage-history","--confirm-tokens","--focus","shop/rates.py"],
             "threshold",undefined,async q=>{
                 console.log("MEDIC_BUDGET_QUOTE",JSON.stringify(q));

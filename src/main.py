@@ -61,7 +61,10 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--provider", choices=["deepseek", "gemini"])
     group.add_argument("--replay", type=Path)
-    parser.add_argument("--attempts", type=int, choices=[1, 2], default=1)
+    parser.add_argument(
+        "--agent", action="store_true", help="Adapt repair context to test evidence"
+    )
+    parser.add_argument("--attempts", type=int, choices=[1, 2])
     parser.add_argument(
         "--repeat",
         action="store_true",
@@ -79,6 +82,8 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.agent and args.action != "repair":
+            raise ValueError("--agent 仅适用于 repair")
         if args.action == "clear-usage":
             if not History().clear():
                 raise ValueError("无法清空本地修复统计")
@@ -140,7 +145,8 @@ def main():
                 approve=confirm if args.confirm_tokens or args.preview else None,
                 provider=args.provider,
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
-                attempts=args.attempts,
+                attempts=args.attempts or (2 if args.agent else 1),
+                agent=args.agent,
                 repeat=args.repeat,
                 combine=args.combine,
                 progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))

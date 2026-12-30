@@ -450,19 +450,24 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             if(!error?.trim()){return;}
         }
         if(repair) {
-            const provider=await dialogs.showQuickPick(["replay","replay-feedback","replay-combine",...providers(ctx)],{title:"选择补丁来源，replay 仅用于 checkout 示例"});
-            if(!provider) {return;}
+            const choices=providers(ctx);
+            const source=await dialogs.showQuickPick(["replay","replay-feedback","replay-combine",...choices,
+                "Agent · replay-feedback",...choices.map(name=>"Agent · "+name)],{title:"选择补丁来源，Agent 根据测试重新定位，replay 仅用于 checkout 示例"});
+            if(!source) {return;}
+            const agent=source.startsWith("Agent · ");
+            const provider=agent?source.slice("Agent · ".length):source;
+            if(agent){args.push("--agent");}
             const offline=provider.startsWith("replay");
             const config=vscode.workspace.getConfiguration("codeMedic",folder.uri);
             const rounds=provider==="replay-combine"||provider==="replay-feedback"?2:offline?1:config.get<number>("maxAttempts",1)===2?2:1;
-            const combine=provider==="replay-combine"||(!offline&&rounds===2&&config.get<boolean>("combineEdits",false));
+            const combine=provider==="replay-combine"||(!agent&&!offline&&rounds===2&&config.get<boolean>("combineEdits",false));
             if(combine){args.push("--combine");}
             const repeat=provider==="replay-combine"||provider==="replay-feedback"||config.get<boolean>("repeatChecks",false);
             args.push("--attempts",String(rounds));
             if(repeat){args.push("--repeat");}
             const msg=offline ? "离线回放将执行示例补丁和项目测试。" :
                 "先执行本地测试。逐轮确认预算后才向 "+provider+" 发送代码和错误日志并执行生成的代码，可能产生费用。";
-            if(await dialogs.showWarningMessage(root+"\n"+msg+" 最多 "+rounds+" 轮。"+(rounds===2&&!offline?"第二轮将发送失败编辑及测试反馈。":"")+(combine?"可能额外测试一次本地组合。":"")+(repeat?"会复测基线和通过的补丁。":"")+" 临时副本不隔离系统权限。",{modal:true},"继续")!=="继续") {return;}
+            if(await dialogs.showWarningMessage(root+"\n"+msg+(agent?" Agent 可根据测试重新选择文件，每轮独立审核。":"")+" 最多 "+rounds+" 轮。"+(rounds===2&&!offline?"第二轮将发送失败编辑及测试反馈。":"")+(combine?"可能额外测试一次本地组合。":"")+(repeat?"会复测基线和通过的补丁。":"")+" 临时副本不隔离系统权限。",{modal:true},"继续")!=="继续") {return;}
             args.push("--trusted");
             if(offline) {args.push("--replay",path.join(runtime(ctx).engine,"examples/checkout",combine?"combine.json":rounds===2?"retry.json":"replay.json"));}
             else {
@@ -474,7 +479,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         view.state(repair?"正在验证补丁":"正在建立索引");
         const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Code Medic 正在分析项目"},
             progress=>repair?run(ctx,args,query,(stage,round)=>{
-                const names:Record<string,string>={combine:"本地组合互补修改",baseline:"复现测试",baseline_repeat:"复测基线",locate:"定位代码",replay:"读取示例候选",generate:"准备模型请求",verify:"验证补丁",verify_repeat:"复测候选",feedback:"整理失败反馈"};
+                const names:Record<string,string>={relocate:"根据新调用栈重新定位",retry:"保留原范围重试",stop:"停止重试",combine:"本地组合互补修改",baseline:"复现测试",baseline_repeat:"复测基线",locate:"定位代码",replay:"读取示例候选",generate:"准备模型请求",verify:"验证补丁",verify_repeat:"复测候选",feedback:"整理失败反馈"};
                 if(!Object.hasOwn(names,stage)){return;}
                 const message=(round?"第 "+round+" 轮 · ":"")+names[stage];
                 view.state(message);
@@ -483,6 +488,8 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 const parts=q.parts;
                 const available=q.remaining==null?"未设置任务上限":"任务剩余 "+q.remaining;
                 const detail=[
+                    q.decision?"Agent · "+q.decision.reason:"",
+                    q.ranges?"本轮源码范围（文件与行号）\n"+q.ranges.join("\n"):"",
                     forecastLabel(q.forecast),
                     priceLabel(q.price),
                     q.price?q.price.as_of+" 官方标准文本价 · "+(q.price.currency==="USD"?"免费层额度内免收，以上为付费层参考，账户额度未知":"空闲至高峰两个时段"):"",
@@ -519,7 +526,11 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
         if(result.code_chars !== undefined) {
             output.appendLine("上下文代码量  "+result.code_chars+" 字符");
         }
+        for(const d of result.decisions??[]){
+            output.appendLine("Agent · "+d.action+" · "+d.reason+(d.fixed===undefined?"":" · 已修复 "+d.fixed+" · 剩余 "+d.remaining+" · 新失败 "+d.regressions));
+        }
         for(const a of result.attempts??[]) {
+            if(a.ranges){output.appendLine("本轮源码范围 "+a.ranges.join("、"));}
             const model = a.served || a.model || a.estimate?.model || a.provider;
             if(a.estimate?.price){output.appendLine(priceLabel(a.estimate.price)+" · "+a.estimate.price.source);}
             if(a.estimate?.forecast){output.appendLine(forecastLabel(a.estimate.forecast));}

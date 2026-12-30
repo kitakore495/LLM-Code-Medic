@@ -78,6 +78,10 @@ def options(files, info, blocks, provider):
 
 
 def covers(blocks, edit):
+    if "line" in edit:
+        return any(
+            b["path"] == edit["path"] and b["start"] <= edit["line"] <= b["end"] for b in blocks
+        )
     old = edit["old"].replace("\r\n", "\n")
     return any(
         block["path"] == edit["path"] and old in block["text"].replace("\r\n", "\n")
