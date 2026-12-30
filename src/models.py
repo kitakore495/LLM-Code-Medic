@@ -62,9 +62,14 @@ def connection(provider, prompt):
     return base, key, model, effort, option
 
 
-def request_json(provider, payload, system, *, max_tokens=OUTPUT_LIMIT, timeout=60):
+def request_json(
+    provider, payload, system, *, max_tokens=OUTPUT_LIMIT, timeout=60, disable_thinking=False
+):
     prompt = serialize(payload)
     base, key, model, effort, option = connection(provider, prompt)
+    if disable_thinking and provider == "deepseek":
+        option = {"thinking": {"type": "disabled"}}
+        effort = "disabled"
     start = monotonic()
     try:
         res = httpx.post(

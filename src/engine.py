@@ -248,6 +248,8 @@ def repair(
     reserve_retry=False,
     usage_history=None,
     agent=False,
+    generator=None,
+    policy=None,
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -430,7 +432,7 @@ def repair(
                 break
             attempt["generation_started"] = True
             try:
-                answer, usage = generate(provider, payload)
+                answer, usage = (generator or generate)(provider, payload)
                 attempt.update(usage)
             except InvalidAnswer as exc:
                 attempt.update(exc.meta)
@@ -485,7 +487,7 @@ def repair(
             return stop("REJECTED", "候选未通过验证，已停止")
         emit("feedback", number)
         if agent:
-            decision, info, blocks = decide(
+            decision, info, blocks = (policy or decide)(
                 files,
                 info,
                 blocks,
