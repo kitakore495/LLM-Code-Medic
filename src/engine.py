@@ -27,6 +27,8 @@ def locate(
     include_imports=False,
     exact=False,
     graph_hops=0,
+    strategy=None,
+    hints=(),
 ):
     if not 1 <= budget <= MAX_BUDGET:
         raise ValueError("字符预算超出范围")
@@ -41,6 +43,8 @@ def locate(
             include_imports=include_imports,
             exact=exact,
             graph_hops=graph_hops,
+            strategy=strategy,
+            hints=hints,
         )
     else:
         rows = rank(files, error, variant, focus)

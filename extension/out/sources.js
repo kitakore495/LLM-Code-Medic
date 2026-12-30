@@ -193,12 +193,14 @@ class SourceSearch {
     choices = [];
     limited = false;
     hints = [];
+    entryNote = "";
     constructor(ctx) { this.worker = new medicClient_1.DiagnosticWorker(ctx); }
     dispose() { this.worker.dispose(); }
     async lookup(query, signal, follow, contextual = false) {
         this.choices = [];
         this.limited = false;
         this.hints = [];
+        this.entryNote = "";
         if (!vscode.workspace.isTrusted) {
             throw new Error("请先信任工作区");
         }
@@ -215,21 +217,34 @@ class SourceSearch {
         }
         if (contextual && !follow) {
             this.hints = editorHints(root.uri.fsPath);
-            query = [...this.hints, query].join(" ").slice(0, 3000);
         }
         const config = vscode.workspace.getConfiguration("codeMedic", root.uri);
         const budget = Math.min(6000, config.get("contextChars", 6000));
-        const search = config.get("graphContext", true) ? "graph_context" : "context";
+        const graph = config.get("graphContext", true);
+        const infer = config.get("inferEntry", true) && contextual && !follow;
+        const search = infer ? (graph ? "entry_graph" : "entry_context") : (graph ? "graph_context" : "context");
+        if (!infer && this.hints.length) {
+            query = [...this.hints, query].join(" ").slice(0, 3000);
+        }
         const stop = () => this.worker.dispose();
         signal.addEventListener("abort", stop, { once: true });
         try {
-            const result = await this.worker.query(root.uri.fsPath, "", query, budget, follow?.entry ? "trace" : follow ? "follow" : search, follow?.refs, follow?.entry);
+            const result = await this.worker.query(root.uri.fsPath, "", query, budget, follow?.entry ? "trace" : follow ? "follow" : search, follow?.refs, follow?.entry, infer ? this.hints : undefined);
             if (result.status === "ERROR") {
                 throw new Error(result.reason || "检索失败");
             }
             if (!signal.aborted) {
                 this.choices = result.index?.choices ?? [];
                 this.limited = !!result.limited;
+            }
+            if (infer && !signal.aborted) {
+                const candidate = result.index?.entry;
+                const state = result.index?.hintState;
+                this.entryNote = candidate ? "候选入口 " + candidate.path + ":" + candidate.line + " · " + candidate.name + " · 匹配词 " + candidate.terms.join("、") : "";
+                if (this.hints.length) {
+                    const reason = state === "fallback" ? "缺少词法匹配，使用编辑器线索" : state === "supported" ? "优先采用与问题匹配的编辑器线索" : "未采用编辑器线索";
+                    this.entryNote = [this.entryNote, reason].filter(Boolean).join(" · ");
+                }
             }
             return (result.sources ?? []).map(item => ({ ...item, graphSnapshot: result.snapshot, root: root.uri.fsPath, id: "S" + (++this.serial) }));
         }

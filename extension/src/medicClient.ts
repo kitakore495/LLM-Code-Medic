@@ -83,7 +83,7 @@ export interface Result {
     acceptance?:{before:Record<string,string>;after:Record<string,string>};
     status: string; snapshot?:string; terms?:string[]; reason?: string; changes?: Change[]; baseline?: Check;
     code_chars?: number; budget?:number;
-    index?: {choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
+    index?: {entry?:{name:string;path:string;line:number;terms:string[]};hintState?:string;choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     attempts?: {
         round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
         comparison?:Comparison; history_status?:string; estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
@@ -175,13 +175,13 @@ export class DiagnosticWorker implements vscode.Disposable {
         });
         child.stderr.resume();
     }
-    query(root:string,focus:string,error:string,budget:number,variant="focused",refs?:ChangedRange[],entry?:Entry):Promise<Result>{
+    query(root:string,focus:string,error:string,budget:number,variant="focused",refs?:ChangedRange[],entry?:Entry,hints?:string[]):Promise<Result>{
         if(this.pending) {return Promise.reject(new Error("诊断正在执行"));}
         clearTimeout(this.idle);
         if(!this.process){this.start();}
         return new Promise((resolve,reject)=>{
             this.pending={resolve,reject,timer:setTimeout(()=>this.stop("诊断超时"),60000)};
-            this.process!.stdin.write(JSON.stringify({root,focus,error,budget,variant,refs,entry})+"\n","utf8");
+            this.process!.stdin.write(JSON.stringify({root,focus,error,budget,variant,refs,entry,hints})+"\n","utf8");
         });
     }
 }

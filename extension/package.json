@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "8.4.0",
+    "version": "8.5.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -218,6 +218,11 @@
                     "scope":"application",
                     "default":0,
                     "description":"在线修复任务的 Token 软预算。按估计输入、20% 输入余量及输出上限预留，重试扣除上轮实际总量。0 不设限，仍逐轮预览。"
+                },
+                "codeMedic.inferEntry": {
+                    "type":"boolean",
+                    "default":true,
+                    "description":"根据问题匹配候选函数，区分自动线索和用户输入。关闭后恢复 v8.4 的线索拼接方式。"
                 },
                 "codeMedic.graphContext": {
                     "type":"boolean",

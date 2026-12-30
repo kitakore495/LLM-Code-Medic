@@ -140,7 +140,7 @@ class Chat {
         }
         void this.view?.webview.postMessage({ type: "state", provider: this.provider, mode: this.mode,
             prepared: this.prepared === this.taskKey() && !!this.sources.length,
-            hints: this.sources.length ? this.search.hints : [],
+            hints: this.sources.length ? this.search.hints : [], entryNote: this.sources.length ? this.search.entryNote : "",
             status: this.checking ? "正在检查本机配置…" : this.health ? (0, setup_1.describeHealth)(this.health, this.provider) : "本机配置未检查",
             configured: this.health?.ready, checking: this.checking,
             history: this.history.map(t => ({ ...t, links: this.citations.get(t)?.map(sources_1.describe) })),

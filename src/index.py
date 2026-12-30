@@ -11,6 +11,7 @@ from time import perf_counter
 
 from .bindings import CallIndex, Facts, extract
 from .calltrace import module_names
+from .entry_rank import EntryRank, explicit, promote
 from .graph_context import expand
 from .retrieval import call_names, connect, modules, propagate, words
 from .symbols import prioritize, reserve
@@ -122,6 +123,7 @@ class RepositoryIndex:
         self.postings = defaultdict(dict)
         self.edges = {}
         self.function_index = None
+        self.entry_index = None
         self.calls = CallIndex()
         self.rebound = 0
         self.lock = RLock()
@@ -166,6 +168,7 @@ class RepositoryIndex:
                 if a != b and not self.entries[b].excluded and weight > links[a].get(b, (0,))[0]:
                     links[a][b] = (weight, label)
         self.function_index = None
+        self.entry_index = None
         self.edges = links
         self.lengths = {p: self.entries[p].frequencies.total() for p in hashes}
         self.average = sum(self.lengths.values()) / max(1, len(hashes)) or 1
@@ -263,6 +266,8 @@ class RepositoryIndex:
         include_imports=False,
         exact=False,
         graph_hops=0,
+        strategy=None,
+        hints=(),
     ):
         if not 1 <= budget <= MAX_BUDGET:
             raise ValueError(f"字符预算须在 1 到 {MAX_BUDGET} 之间")
@@ -278,7 +283,34 @@ class RepositoryIndex:
                 self.function_index = FunctionSearch(self.entries)
             indexed = perf_counter()
             rows, anchors = self._search(error, focus, description, local_calls)
-            choices = prioritize(error, self.entries, rows, anchors) if exact else []
+            names = explicit(error) if strategy else error
+            choices = prioritize(names, self.entries, rows, anchors) if exact else []
+            entry_stats = {}
+            if (
+                exact
+                and description
+                and strategy
+                and not choices
+                and not any(r.get("symbols") for r in rows)
+            ):
+                if self.entry_index is None:
+                    self.entry_index = EntryRank(self.entries)
+                candidate, state = self.entry_index.rank(error, hints)
+                entry_stats["hintState"] = state
+                if state == "supported":
+                    error = " ".join([candidate[2], error])[:3000]
+                    rows, anchors = self._search(error, focus, description, local_calls)
+                    choices = prioritize(candidate[2], self.entries, rows, anchors)
+                elif state == "fallback":
+                    error = " ".join([*hints, error])[:3000]
+                    rows, anchors = self._search(error, focus, description, local_calls)
+                    choices = prioritize(error, self.entries, rows, anchors)
+                elif candidate and strategy in ("rank", "reserve", "full"):
+                    entry_stats["entry"] = promote(
+                        candidate, self.entries, rows, anchors, strategy != "rank"
+                    )
+                    if strategy == "reserve":
+                        graph_hops = 0
             routes = []
             if exact and graph_hops in (1, 2) and not choices:
                 routes = expand(self, files, rows, anchors, budget, FILE_LIMIT, graph_hops)
@@ -299,6 +331,7 @@ class RepositoryIndex:
                         for at, kind, site, via in self.calls.links(path, self.entries)
                     ]
             stats = {
+                **entry_stats,
                 "files": len(self.entries),
                 "functions": sum(len(e.spans) for e in self.entries.values()),
                 "reparsed": dirty,

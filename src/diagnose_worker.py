@@ -17,7 +17,7 @@ def chat_context(root, query, budget, *, exact=True, graph_hops=0):
     return preview(snapshot(root), query, budget, exact=exact, graph_hops=graph_hops)
 
 
-def preview(files, query, budget, *, exact, graph_hops=0):
+def preview(files, query, budget, *, exact, graph_hops=0, strategy=None, hints=()):
     """Build the editor preview against one immutable snapshot."""
     info, blocks = locate(
         files,
@@ -28,6 +28,8 @@ def preview(files, query, budget, *, exact, graph_hops=0):
         include_imports=True,
         exact=exact,
         graph_hops=graph_hops,
+        strategy=strategy,
+        hints=hints,
     )
     # Give each leading file a slot before returning secondary ranges.
     selected = []
@@ -172,6 +174,25 @@ def handle(line):
             return trace(snapshot(root), query["entry"], budget)
         if variant == "follow":
             return follow_context(root, query["refs"], budget)
+        if variant in ("entry_context", "entry_graph"):
+            hints = query.get("hints", [])
+            if (
+                not isinstance(hints, list)
+                or len(hints) > 6
+                or any(not isinstance(h, str) or len(h) > 64 or not h.isidentifier() for h in hints)
+                or not error.strip()
+                or not 1 <= budget <= 6000
+            ):
+                raise ValueError("入口查询或自动线索无效")
+            return preview(
+                snapshot(root),
+                error[:3000],
+                budget,
+                exact=True,
+                graph_hops=2 if variant == "entry_graph" else 0,
+                strategy="full",
+                hints=hints,
+            )
         if variant == "graph_context":
             return chat_context(root, error[:3000], budget, graph_hops=2)
         if variant == "context":

@@ -123,7 +123,7 @@ window.addEventListener("message",({data:s})=>{
     const ready=s.prepared && !local;
     el("phase").textContent=s.busy?(s.searching?"本地检索中":s.editing?"处理修改中":"正在处理"):
         chat?"不自动检索":local?"仅本机":ready?"2/2 核对片段":"1/2 描述任务";
-    el("hints").textContent=s.hints.length?"本地线索 · "+s.hints.join(" · "):"";
+    el("hints").textContent=[s.entryNote,s.hints.length?"本地线索 · "+s.hints.join(" · "):""].filter(Boolean).join(" · ");
     el("ask").textContent=chat?"发送 ↵":local?"本地定位 ↵":!ready?"查找代码 ↵":edit?"生成修改 ↵":"确认提问 ↵";
     el("contract").hidden=!edit;
     el("keywords").hidden=el("lookup").hidden=chat;

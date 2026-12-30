@@ -1,0 +1,1548 @@
+{
+  "dev": {
+    "questions": "c432f01f8f8248927c744797af4d14a42a7abb5bf7883c86cdad308b6cede66d",
+    "packages": {
+      "click": {
+        "package": "click",
+        "version": "8.5.1",
+        "files": 17,
+        "sha256": "45910aad92c2bd898ea89e3afa1253ed988bf64b1f964ef7af24c9ce9010dc39"
+      },
+      "packaging": {
+        "package": "packaging",
+        "version": "26.4",
+        "files": 22,
+        "sha256": "e033dd67b9a5e4e3d61c05e9a6a4a052a1fe011625293fcf9e4a3433e293042f"
+      },
+      "httpx": {
+        "package": "httpx",
+        "version": "0.29.0",
+        "files": 23,
+        "sha256": "c659e232b10a8b00b833e330c10b8e21500dff32960511aadf4cefb8f9411cbe"
+      },
+      "dotenv": {
+        "package": "python-dotenv",
+        "version": "1.2.4",
+        "files": 8,
+        "sha256": "2258c38fcec1adb4fe0cca249cf20978c0e11c588c668f4b625d85a61935bbf3"
+      }
+    },
+    "summary": {
+      "1500-explicit": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 10,
+          "hits": 16,
+          "all": 5,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.996
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 10,
+          "hits": 16,
+          "all": 5,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.997
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 10,
+          "hits": 16,
+          "all": 5,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.997
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 10,
+          "hits": 16,
+          "all": 5,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.997
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 10,
+          "hits": 16,
+          "all": 5,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.997
+        }
+      },
+      "1500-question": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 8,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.406,
+          "utilization": 0.995
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 9,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.497,
+          "utilization": 0.997
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 9,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.645,
+          "utilization": 0.996
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 7,
+          "entry": 2,
+          "hits": 6,
+          "all": 0,
+          "gain": 6,
+          "loss": 1,
+          "mrr": 0.633,
+          "utilization": 0.994
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 7,
+          "entry": 2,
+          "hits": 9,
+          "all": 2,
+          "gain": 9,
+          "loss": 1,
+          "mrr": 0.602,
+          "utilization": 0.995
+        }
+      },
+      "1500-noise": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 2,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.08,
+          "utilization": 0.994
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 7,
+          "entry": 0,
+          "hits": 1,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.403,
+          "utilization": 0.997
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 7,
+          "entry": 0,
+          "hits": 1,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.52,
+          "utilization": 0.997
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 5,
+          "entry": 2,
+          "hits": 5,
+          "all": 0,
+          "gain": 5,
+          "loss": 0,
+          "mrr": 0.508,
+          "utilization": 0.994
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 5,
+          "entry": 2,
+          "hits": 8,
+          "all": 2,
+          "gain": 8,
+          "loss": 0,
+          "mrr": 0.477,
+          "utilization": 0.995
+        }
+      },
+      "1500-correct": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 10,
+          "hits": 16,
+          "all": 5,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.996
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 12,
+          "entry": 7,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 4,
+          "mrr": 0.794,
+          "utilization": 0.997
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 12,
+          "entry": 7,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 4,
+          "mrr": 0.875,
+          "utilization": 0.998
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 12,
+          "entry": 7,
+          "hits": 13,
+          "all": 4,
+          "gain": 0,
+          "loss": 3,
+          "mrr": 0.875,
+          "utilization": 0.996
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 12,
+          "entry": 7,
+          "hits": 13,
+          "all": 4,
+          "gain": 0,
+          "loss": 3,
+          "mrr": 0.875,
+          "utilization": 0.997
+        }
+      },
+      "3000-explicit": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 15,
+          "hits": 25,
+          "all": 8,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.998
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 15,
+          "hits": 24,
+          "all": 8,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 1.0,
+          "utilization": 0.998
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 15,
+          "hits": 24,
+          "all": 8,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 1.0,
+          "utilization": 0.998
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 15,
+          "hits": 24,
+          "all": 8,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 1.0,
+          "utilization": 0.998
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 15,
+          "hits": 24,
+          "all": 8,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 1.0,
+          "utilization": 0.998
+        }
+      },
+      "3000-question": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 9,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.426,
+          "utilization": 0.99
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 10,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.519,
+          "utilization": 0.99
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 10,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.663,
+          "utilization": 0.986
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 9,
+          "entry": 5,
+          "hits": 10,
+          "all": 1,
+          "gain": 8,
+          "loss": 0,
+          "mrr": 0.654,
+          "utilization": 0.996
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 8,
+          "entry": 6,
+          "hits": 17,
+          "all": 4,
+          "gain": 15,
+          "loss": 0,
+          "mrr": 0.643,
+          "utilization": 0.995
+        }
+      },
+      "3000-noise": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 3,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.056,
+          "utilization": 0.999
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 8,
+          "entry": 0,
+          "hits": 1,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.435,
+          "utilization": 0.99
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 8,
+          "entry": 0,
+          "hits": 1,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.549,
+          "utilization": 0.986
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 7,
+          "entry": 3,
+          "hits": 7,
+          "all": 0,
+          "gain": 7,
+          "loss": 0,
+          "mrr": 0.539,
+          "utilization": 0.996
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 6,
+          "entry": 4,
+          "hits": 14,
+          "all": 3,
+          "gain": 14,
+          "loss": 0,
+          "mrr": 0.528,
+          "utilization": 0.995
+        }
+      },
+      "3000-correct": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 15,
+          "hits": 25,
+          "all": 8,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.998
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 13,
+          "entry": 11,
+          "hits": 18,
+          "all": 6,
+          "gain": 0,
+          "loss": 7,
+          "mrr": 0.802,
+          "utilization": 0.998
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 13,
+          "entry": 11,
+          "hits": 18,
+          "all": 6,
+          "gain": 0,
+          "loss": 7,
+          "mrr": 0.885,
+          "utilization": 0.998
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 12,
+          "entry": 11,
+          "hits": 20,
+          "all": 6,
+          "gain": 2,
+          "loss": 7,
+          "mrr": 0.875,
+          "utilization": 0.998
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 13,
+          "entry": 12,
+          "hits": 22,
+          "all": 7,
+          "gain": 2,
+          "loss": 5,
+          "mrr": 0.875,
+          "utilization": 0.998
+        }
+      },
+      "6000-explicit": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 16,
+          "hits": 27,
+          "all": 9,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.944
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 16,
+          "hits": 30,
+          "all": 11,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.962
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 16,
+          "hits": 30,
+          "all": 11,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.962
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 16,
+          "hits": 30,
+          "all": 11,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.962
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 16,
+          "hits": 30,
+          "all": 11,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.962
+        }
+      },
+      "6000-question": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 10,
+          "entry": 2,
+          "hits": 3,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.412,
+          "utilization": 0.705
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 9,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.506,
+          "utilization": 0.676
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 9,
+          "entry": 1,
+          "hits": 2,
+          "all": 0,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.652,
+          "utilization": 0.677
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 10,
+          "entry": 6,
+          "hits": 11,
+          "all": 1,
+          "gain": 8,
+          "loss": 0,
+          "mrr": 0.693,
+          "utilization": 0.818
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 12,
+          "entry": 8,
+          "hits": 21,
+          "all": 6,
+          "gain": 18,
+          "loss": 0,
+          "mrr": 0.708,
+          "utilization": 0.954
+        }
+      },
+      "6000-noise": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 4,
+          "entry": 0,
+          "hits": 3,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.124,
+          "utilization": 0.958
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 8,
+          "entry": 0,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 2,
+          "mrr": 0.428,
+          "utilization": 0.713
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 7,
+          "entry": 0,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 2,
+          "mrr": 0.542,
+          "utilization": 0.713
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 8,
+          "entry": 4,
+          "hits": 8,
+          "all": 0,
+          "gain": 7,
+          "loss": 2,
+          "mrr": 0.584,
+          "utilization": 0.822
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 10,
+          "entry": 6,
+          "hits": 17,
+          "all": 4,
+          "gain": 16,
+          "loss": 2,
+          "mrr": 0.599,
+          "utilization": 0.954
+        }
+      },
+      "6000-correct": {
+        "legacy": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 16,
+          "entry": 16,
+          "hits": 27,
+          "all": 9,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.944
+        },
+        "gate": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 13,
+          "entry": 12,
+          "hits": 22,
+          "all": 8,
+          "gain": 3,
+          "loss": 8,
+          "mrr": 0.793,
+          "utilization": 0.882
+        },
+        "rank": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 13,
+          "entry": 12,
+          "hits": 22,
+          "all": 8,
+          "gain": 3,
+          "loss": 8,
+          "mrr": 0.881,
+          "utilization": 0.881
+        },
+        "reserve": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 13,
+          "entry": 12,
+          "hits": 24,
+          "all": 8,
+          "gain": 4,
+          "loss": 7,
+          "mrr": 0.881,
+          "utilization": 0.903
+        },
+        "full": {
+          "tasks": 16,
+          "total": 35,
+          "seen": 14,
+          "entry": 14,
+          "hits": 27,
+          "all": 10,
+          "gain": 4,
+          "loss": 4,
+          "mrr": 0.875,
+          "utilization": 0.939
+        }
+      }
+    },
+    "outcomes": "6cbc50fac330b74c8842e8eab82739bee2814fb607dfde4f0d0b1a833da3d852"
+  },
+  "test": {
+    "questions": "709eef89009f9c9c06ac76e18c3ce787be9d2ab59d8921527edbed71ce7ad033",
+    "packages": {
+      "starlette": {
+        "package": "starlette",
+        "version": "1.11.2",
+        "files": 37,
+        "sha256": "d54f8ccdb850354ae8fc0266a6cdb8c82c46fd996bf28c9d6ba9a0704664298e"
+      },
+      "h11": {
+        "package": "h11",
+        "version": "0.16.0",
+        "files": 11,
+        "sha256": "70e6da04e7b15704da2d94bd6f0cb19129933eba94da1f34112d5fdc0a093b8f"
+      },
+      "anyio": {
+        "package": "anyio",
+        "version": "4.16.0",
+        "files": 46,
+        "sha256": "69fd7c9d3f5c681e32cd28dcb263f45f4e19ce6c4d801063146cb97e73504370"
+      }
+    },
+    "summary": {
+      "1500-explicit": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 7,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.993
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 7,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 7,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 7,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 7,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        }
+      },
+      "1500-question": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 9,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.604,
+          "utilization": 0.996
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 9,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.688,
+          "utilization": 0.995
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 9,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.646,
+          "utilization": 0.996
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 8,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 5,
+          "loss": 0,
+          "mrr": 0.625,
+          "utilization": 0.996
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 8,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 5,
+          "loss": 0,
+          "mrr": 0.625,
+          "utilization": 0.996
+        }
+      },
+      "1500-noise": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 6,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.403,
+          "utilization": 0.993
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 9,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.632,
+          "utilization": 0.994
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 9,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.59,
+          "utilization": 0.994
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 8,
+          "entry": 3,
+          "hits": 3,
+          "all": 0,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 0.569,
+          "utilization": 0.994
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 8,
+          "entry": 3,
+          "hits": 3,
+          "all": 0,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 0.569,
+          "utilization": 0.994
+        }
+      },
+      "1500-correct": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 7,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.993
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.917,
+          "utilization": 0.995
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.917,
+          "utilization": 0.995
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.917,
+          "utilization": 0.995
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.917,
+          "utilization": 0.995
+        }
+      },
+      "3000-explicit": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        }
+      },
+      "3000-question": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.695,
+          "utilization": 0.992
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.789,
+          "utilization": 0.992
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.706,
+          "utilization": 0.993
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 6,
+          "hits": 6,
+          "all": 0,
+          "gain": 5,
+          "loss": 0,
+          "mrr": 0.694,
+          "utilization": 0.993
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 6,
+          "hits": 11,
+          "all": 5,
+          "gain": 10,
+          "loss": 0,
+          "mrr": 0.694,
+          "utilization": 0.993
+        }
+      },
+      "3000-noise": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 7,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.389,
+          "utilization": 0.983
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.722,
+          "utilization": 0.979
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 0,
+          "hits": 0,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.638,
+          "utilization": 0.979
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 3,
+          "hits": 3,
+          "all": 0,
+          "gain": 3,
+          "loss": 0,
+          "mrr": 0.638,
+          "utilization": 0.979
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 3,
+          "hits": 5,
+          "all": 2,
+          "gain": 5,
+          "loss": 0,
+          "mrr": 0.638,
+          "utilization": 0.979
+        }
+      },
+      "3000-correct": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.995
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 11,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.927,
+          "utilization": 0.995
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 11,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.927,
+          "utilization": 0.995
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 11,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.927,
+          "utilization": 0.995
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 11,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.927,
+          "utilization": 0.995
+        }
+      },
+      "6000-explicit": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 9,
+          "hits": 13,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.947
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 9,
+          "hits": 13,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.947
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 9,
+          "hits": 13,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.947
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 10,
+          "hits": 14,
+          "all": 4,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.947
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 10,
+          "hits": 14,
+          "all": 4,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.947
+        }
+      },
+      "6000-question": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 2,
+          "hits": 2,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.688,
+          "utilization": 0.822
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 2,
+          "hits": 3,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.778,
+          "utilization": 0.809
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 2,
+          "hits": 3,
+          "all": 0,
+          "gain": 1,
+          "loss": 0,
+          "mrr": 0.695,
+          "utilization": 0.817
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 7,
+          "hits": 8,
+          "all": 0,
+          "gain": 6,
+          "loss": 0,
+          "mrr": 0.697,
+          "utilization": 0.902
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 7,
+          "hits": 13,
+          "all": 5,
+          "gain": 11,
+          "loss": 0,
+          "mrr": 0.669,
+          "utilization": 0.947
+        }
+      },
+      "6000-noise": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 7,
+          "entry": 1,
+          "hits": 1,
+          "all": 0,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 0.389,
+          "utilization": 0.855
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 2,
+          "hits": 3,
+          "all": 0,
+          "gain": 2,
+          "loss": 0,
+          "mrr": 0.711,
+          "utilization": 0.791
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 2,
+          "hits": 3,
+          "all": 0,
+          "gain": 2,
+          "loss": 0,
+          "mrr": 0.627,
+          "utilization": 0.799
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 5,
+          "hits": 6,
+          "all": 0,
+          "gain": 5,
+          "loss": 0,
+          "mrr": 0.627,
+          "utilization": 0.869
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 11,
+          "entry": 5,
+          "hits": 8,
+          "all": 2,
+          "gain": 7,
+          "loss": 0,
+          "mrr": 0.613,
+          "utilization": 0.886
+        }
+      },
+      "6000-correct": {
+        "legacy": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 9,
+          "hits": 13,
+          "all": 4,
+          "gain": 0,
+          "loss": 0,
+          "mrr": 1.0,
+          "utilization": 0.947
+        },
+        "gate": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.924,
+          "utilization": 0.925
+        },
+        "rank": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.924,
+          "utilization": 0.925
+        },
+        "reserve": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.924,
+          "utilization": 0.925
+        },
+        "full": {
+          "tasks": 12,
+          "total": 24,
+          "seen": 12,
+          "entry": 8,
+          "hits": 12,
+          "all": 4,
+          "gain": 0,
+          "loss": 1,
+          "mrr": 0.924,
+          "utilization": 0.925
+        }
+      }
+    },
+    "outcomes": "00c4a854a43651e059a6d70e2df1a4a1b2d32dc89cfe041c791128086275e082"
+  }
+}

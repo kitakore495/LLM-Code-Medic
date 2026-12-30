@@ -23,8 +23,8 @@ ARMS = ("bm25", "no_propagation", "file", "call")
 MODES = ("entry", "question", "noise")
 
 
-def load_package(package):
-    name, version, _ = PACKAGES[package]
+def load_package(package, packages=PACKAGES):
+    name, version, _ = packages[package]
     dist = distribution(name)
     if dist.version != version:
         raise ValueError(f"Expected {name}=={version}, found {dist.version}")
