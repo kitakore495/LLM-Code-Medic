@@ -605,6 +605,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             const config = vscode.workspace.getConfiguration("codeMedic", folder.uri);
             const rounds = provider === "replay-combine" || provider === "replay-feedback" ? 2 : offline ? 1 : config.get("maxAttempts", 1) === 2 ? 2 : 1;
             const combine = provider === "replay-combine" || (!agent && !offline && rounds === 2 && config.get("combineEdits", false));
+            if (agent && rounds === 2 && config.get("correctNoop", false)) {
+                args.push("--correct-noop");
+            }
             if (combine) {
                 args.push("--combine");
             }
@@ -635,7 +638,7 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
         const query = error;
         view.state(repair ? "正在验证补丁" : "正在建立索引");
         const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Medic 正在分析项目" }, progress => repair ? (0, medicClient_1.run)(ctx, args, query, (stage, round) => {
-            const names = { relocate: "根据新调用栈重新定位", retry: "保留原范围重试", stop: "停止重试", combine: "本地组合互补修改", baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "准备模型请求", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
+            const names = { correct: "纠正未产生变化的编辑", relocate: "根据新调用栈重新定位", retry: "保留原范围重试", stop: "停止重试", combine: "本地组合互补修改", baseline: "复现测试", baseline_repeat: "复测基线", locate: "定位代码", replay: "读取示例候选", generate: "准备模型请求", verify: "验证补丁", verify_repeat: "复测候选", feedback: "整理失败反馈" };
             if (!Object.hasOwn(names, stage)) {
                 return;
             }
@@ -687,6 +690,9 @@ function register(ctx, dialogs = vscode.window, id = "llm-code-medic") {
             output.appendLine("上下文代码量  " + result.code_chars + " 字符");
         }
         for (const d of result.decisions ?? []) {
+            for (const site of d.origins ?? []) {
+                output.appendLine("候选行 → 原始行 · " + site.path + " · " + site.candidate + " → " + site.original);
+            }
             output.appendLine("Agent · " + d.action + " · " + d.reason + (d.fixed === undefined ? "" : " · 已修复 " + d.fixed + " · 剩余 " + d.remaining + " · 新失败 " + d.regressions));
         }
         for (const a of result.attempts ?? []) {

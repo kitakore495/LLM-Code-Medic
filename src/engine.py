@@ -5,7 +5,7 @@ from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
-from .agent import decide, ranges
+from .agent import decide, ranges, unchanged_answer
 from .budget import actual_total, estimate, meter, reconcile
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
@@ -248,6 +248,7 @@ def repair(
     reserve_retry=False,
     usage_history=None,
     agent=False,
+    correct_noop=False,
     generator=None,
     policy=None,
 ):
@@ -266,6 +267,8 @@ def repair(
         if progress:
             progress({"stage": stage, "round": number})
 
+    if correct_noop and not agent:
+        raise ValueError("纠正无变化编辑仅适用于 Agent")
     if agent and (combine or variant != "focused"):
         raise ValueError("Agent 使用独立的检索策略，不支持组合或其他 variant")
     limit = min(2, max(1, attempts))
@@ -340,7 +343,7 @@ def repair(
                 return stop("BUDGET", "首轮实际用量未知，已停止预算内重试")
             remaining = token_budget - spent if token_budget else None
             held = token_budget // 2 if reserve_retry and number == 1 and limit == 2 else 0
-            required = history[0] if number == 2 else ()
+            required = history[0] if number == 2 and history else ()
             while True:
                 allowance = remaining - held if remaining is not None else None
                 quote = estimate(provider, payload)
@@ -455,6 +458,24 @@ def repair(
         try:
             candidate, change = checked_candidate(files, blocks, answer)
         except ValueError as exc:
+            if correct_noop and number < limit and unchanged_answer(files, blocks, answer["edits"]):
+                attempt.update(status="REJECTED", reason=str(exc))
+                result["decisions"].append(
+                    {
+                        "action": "correct",
+                        "reason": "首轮新旧文本相同，未执行补丁，在原范围纠正一次",
+                    }
+                )
+                emit("correct", number)
+                payload = {
+                    **payload,
+                    "feedback": {
+                        "instruction": "Your previous edit had identical old and new text. No patch was run. Supply a real, minimal change in the given snippets, or return an empty edits list if insufficient.",
+                        "cases": {},
+                        "result": "unchanged_edit",
+                    },
+                }
+                continue
             return stop("REJECTED", str(exc))
         signature = tuple(sorted((c["path"], c["after"]) for c in change))
         attempt["edited"] = [p for p, _ in signature]
@@ -507,4 +528,6 @@ def repair(
             "files": blocks,
             "feedback": retry_feedback(delta, answer["edits"], after),
         }
+        if agent and decision.get("origins"):
+            payload["feedback"]["candidate_to_original_lines"] = decision["origins"][:12]
     return result

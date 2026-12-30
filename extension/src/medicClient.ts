@@ -40,7 +40,7 @@ export function costLabel(cost:Result["cost"]){
     const tier=cost.currency==="USD"?"付费层参考，未核实免费额度":"空闲至高峰时段";
     return "按用量折算 "+cost.currency+" "+money(cost.range)+" · "+tier+(cost.cache_unknown?" · 缓存命中数未知":"")+" · 非账单";
 }
-type Decision={action:string;reason:string;fixed?:number;remaining?:number;regressions?:number};
+type Decision={origins?:{path:string;candidate:number;original:number}[];action:string;reason:string;fixed?:number;remaining?:number;regressions?:number};
 export interface Quote {
     decision?:Decision; ranges?:string[];
     price?:Price|null;

@@ -5,7 +5,7 @@ const vscode=require("vscode");
 
 exports.run=async()=>{
     const extension=vscode.extensions.getExtension("kitakore.llm-code-medic");
-    assert.equal(extension?.packageJSON.version,"9.1.0");
+    assert.equal(extension?.packageJSON.version,"9.2.0");
     const api=await extension.activate();
     const location=path.join(extension.extensionPath,"out");
     const {comparisonLabel}=require(path.join(location,"medicClient"));
@@ -17,7 +17,7 @@ exports.run=async()=>{
     assert.doesNotMatch(usageLabel({known:120,limit:3000,missing:1,over:null}),/剩余/);
     console.log("MEDIC_METER_INSTALLED_OK");
     const {resolveEngine,providers}=require(path.join(location,"setup"));
-    assert.throws(()=>resolveEngine('{"version":"9.1","engine":".."}'));
+    assert.throws(()=>resolveEngine('{"version":"9.2","engine":".."}'));
     assert.throws(()=>resolveEngine('{"version":"6.9","engine":"."}'));
     assert.equal(providers({globalState:{get:()=>"gemini"}})[0],"gemini");
     const status=await api.health();
@@ -95,6 +95,14 @@ exports.run=async()=>{
         assert.equal(agent.status,"VERIFIED");
         assert.equal(agent.decisions[1].action,"retry");
         assert.ok(agent.attempts[1].ranges.length);
+        const replayDisk=require("node:fs");
+        const attempts=JSON.parse(replayDisk.readFileSync(path.join(checkout,"retry.json"),"utf8"));
+        attempts[0].edits[0].new=attempts[0].edits[0].old;
+        const correction=path.join(checkout,"noop.json");
+        replayDisk.writeFileSync(correction,JSON.stringify(attempts));
+        const corrected=await run(client,["repair",checkout,"--agent","--correct-noop","--trusted","--replay",correction],"threshold");
+        assert.equal(corrected.decisions[1].action,"correct");
+        assert.equal(corrected.status,"VERIFIED");
         console.log("MEDIC_AGENT_INSTALLED_OK");
         const budgetResult=await run(client,["repair",checkout,"--provider","gemini","--trusted","--usage-history","--confirm-tokens","--focus","shop/rates.py"],
             "threshold",undefined,async q=>{

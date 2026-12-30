@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Python inline suggestions, repository chat and verified multi-file edits",
-    "version": "9.1.0",
+    "version": "9.2.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
@@ -181,6 +181,12 @@
                     "default": 1,
                     "scope": "application",
                     "description": "在线修复最多请求次数。第二轮发送失败编辑和测试反馈。"
+                },
+                "codeMedic.correctNoop": {
+                    "type": "boolean",
+                    "default": false,
+                    "scope": "application",
+                    "description": "Agent 两轮修复时，允许在首轮只返回一处新旧相同的有效原文时使用剩余一轮纠正。仍需确认。"
                 },
                 "codeMedic.combineEdits": {
                     "type": "boolean",

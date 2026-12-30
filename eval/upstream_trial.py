@@ -82,7 +82,7 @@ class Responses:
         raise ValueError("候选尚未审核" if pending.exists() else "缺少已审核响应")
 
 
-def evaluate(case, files, root, mode, provider, responses):
+def evaluate(case, files, root, mode, provider, responses, correct_noop=False):
     responses.requests.clear()
     result = repair(
         root,
@@ -95,6 +95,7 @@ def evaluate(case, files, root, mode, provider, responses):
         agent=mode in ("frozen", "agent"),
         policy=freeze if mode == "frozen" else None,
         generator=responses,
+        correct_noop=correct_noop and mode == "agent",
     )
     attempts = result["attempts"]
     row = {
@@ -155,7 +156,7 @@ def paired(rows):
     return True
 
 
-def run(directory, provider, collect=False):
+def run(directory, provider, collect=False, correct_noop=False):
     responses = Responses(directory, collect)
     rows = []
     for case in CASES:
@@ -180,9 +181,10 @@ def run(directory, provider, collect=False):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content.encode())
             for mode in MODES:
-                rows.append(evaluate(case, files, root, mode, provider, responses))
+                rows.append(evaluate(case, files, root, mode, provider, responses, correct_noop))
     return {
         "provider": provider,
+        "correct_noop": correct_noop,
         "budget": CAP,
         "token_budget": TOKENS,
         "calls_this_run": responses.calls,
@@ -203,9 +205,10 @@ def main():
         action="store_true",
         help="Send public tasks to provider for paid generation; never run new answers",
     )
+    parser.add_argument("--correct-noop", action="store_true")
     args = parser.parse_args()
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-    report = run(args.directory, args.provider, args.collect)
+    report = run(args.directory, args.provider, args.collect, args.correct_noop)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not report["paired_inputs"] or any(
         r["status"] in {"ERROR", "INVALID_CASE"} or r.get("error") for r in report["rows"]

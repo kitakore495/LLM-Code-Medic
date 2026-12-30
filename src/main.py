@@ -64,6 +64,11 @@ def main():
     parser.add_argument(
         "--agent", action="store_true", help="Adapt repair context to test evidence"
     )
+    parser.add_argument(
+        "--correct-noop",
+        action="store_true",
+        help="Use a remaining Agent attempt to correct an unchanged edit",
+    )
     parser.add_argument("--attempts", type=int, choices=[1, 2])
     parser.add_argument(
         "--repeat",
@@ -82,6 +87,8 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.correct_noop and not args.agent:
+            raise ValueError("--correct-noop 需要 --agent")
         if args.agent and args.action != "repair":
             raise ValueError("--agent 仅适用于 repair")
         if args.action == "clear-usage":
@@ -147,6 +154,7 @@ def main():
                 replay=json.loads(args.replay.read_text("utf-8-sig")) if args.replay else None,
                 attempts=args.attempts or (2 if args.agent else 1),
                 agent=args.agent,
+                correct_noop=args.correct_noop,
                 repeat=args.repeat,
                 combine=args.combine,
                 progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))
