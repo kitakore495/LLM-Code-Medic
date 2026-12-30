@@ -490,6 +490,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
                 const available=q.remaining==null?"未设置任务上限":"任务剩余 "+q.remaining;
                 const detail=[
                     q.decision?"Agent · "+q.decision.reason:"",
+                    q.additional_ranges?(q.additional_ranges.length?"相比首轮新增的源码行\n"+q.additional_ranges.join("\n"):"本轮没有新增源码行，仍会发送测试反馈。"):"",
                     q.ranges?"本轮源码范围（文件与行号）\n"+q.ranges.join("\n"):"",
                     forecastLabel(q.forecast),
                     priceLabel(q.price),
@@ -534,6 +535,7 @@ export function register(ctx: vscode.ExtensionContext, dialogs = vscode.window, 
             output.appendLine("Agent · "+d.action+" · "+d.reason+(d.fixed===undefined?"":" · 已修复 "+d.fixed+" · 剩余 "+d.remaining+" · 新失败 "+d.regressions));
         }
         for(const a of result.attempts??[]) {
+            if(a.additional_ranges){output.appendLine("相比首轮新增的源码行 · "+(a.additional_ranges.join("、")||"无"));}
             if(a.ranges){output.appendLine("本轮源码范围 "+a.ranges.join("、"));}
             const model = a.served || a.model || a.estimate?.model || a.provider;
             if(a.estimate?.price){output.appendLine(priceLabel(a.estimate.price)+" · "+a.estimate.price.source);}

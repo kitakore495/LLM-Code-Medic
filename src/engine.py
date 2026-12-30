@@ -5,7 +5,7 @@ from difflib import unified_diff
 from pathlib import Path
 from uuid import uuid4
 
-from .agent import decide, ranges, unchanged_answer
+from .agent import additional_ranges, decide, ranges, references_candidate, unchanged_answer
 from .budget import actual_total, estimate, meter, reconcile
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
@@ -320,6 +320,8 @@ def repair(
     if not any(b["editable"] for b in blocks):
         return {**result, "status": "NEEDS_INPUT", "reason": "没有找到可编辑证据"}
     payload = {"failure": failure[:6000], "files": blocks}
+    first_changes = {}
+    sent_blocks = []
     seen = set()
     history = []
     for number in range(1, limit + 1 + int(bool(combine and limit == 2))):
@@ -368,6 +370,10 @@ def repair(
                 if agent:
                     quote["decision"] = result["decisions"][-1]
                     quote["ranges"] = ranges(payload["files"])
+                    if number == 2:
+                        quote["additional_ranges"] = additional_ranges(
+                            sent_blocks, payload["files"]
+                        )
                 attempt["estimate"] = quote
                 if fit_context and quote["can_fit"]:
                     decision = "fit"
@@ -451,6 +457,10 @@ def repair(
         else:
             answer = answers[number - 1]
         if agent:
+            if number == 1:
+                sent_blocks = blocks.copy()
+            else:
+                attempt["additional_ranges"] = additional_ranges(sent_blocks, blocks)
             attempt["ranges"] = ranges(blocks)
             attempt["code_chars"] = info["code_chars"]
         if not isinstance(answer, dict) or not answer.get("edits"):
@@ -476,6 +486,16 @@ def repair(
                     },
                 }
                 continue
+            if (
+                agent
+                and number == 2
+                and references_candidate(files, first_changes, answer["edits"])
+            ):
+                attempt["rejection"] = "candidate_base"
+                return stop(
+                    "REJECTED",
+                    "第二轮引用了仅在首轮候选中存在的文本。请基于原始文件重新生成完整修改。",
+                )
             return stop("REJECTED", str(exc))
         signature = tuple(sorted((c["path"], c["after"]) for c in change))
         attempt["edited"] = [p for p, _ in signature]
@@ -501,6 +521,8 @@ def repair(
             return result
         if any(delta[k] for k in ("missing", "added", "new_skips")):
             return stop("REJECTED", "测试集合改变或出现新跳过，已阻止应用")
+        if agent and number == 1:
+            first_changes = {c["path"]: c["text"] for c in change}
         history.append(answer["edits"])
         if combine and number == limit == 2 and complementary(*result["attempts"]):
             continue

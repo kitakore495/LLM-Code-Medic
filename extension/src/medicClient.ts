@@ -42,7 +42,7 @@ export function costLabel(cost:Result["cost"]){
 }
 type Decision={origins?:{path:string;candidate:number;original:number}[];action:string;reason:string;fixed?:number;remaining?:number;regressions?:number};
 export interface Quote {
-    decision?:Decision; ranges?:string[];
+    decision?:Decision; ranges?:string[]; additional_ranges?:string[];
     price?:Price|null;
     forecast?:Forecast;
     model:string; margin:number; input:number; output_limit:number; reserved:number; round:number; rounds:number;
@@ -88,7 +88,7 @@ export interface Result {
     index?: {entry?:{name:string;path:string;line:number;terms:string[]};hintState?:string;choices?:string[];files:number; functions?:number; reparsed:number; excluded:number; syntax_fallbacks:number; index_ms:number; search_ms:number};
     decisions?:Decision[];
     attempts?: {
-        ranges?:string[];
+        ranges?:string[]; additional_ranges?:string[];
         round?:number; status?:string; reason?:string; repeat_check?:Check; delta?: Record<string,string[]>; provider: string; served?: string; model?: string; elapsed_ms?: number;
         comparison?:Comparison; history_status?:string; estimate?: Quote; usage?: {total_tokens?: number; prompt_tokens?:number; completion_tokens?:number}; check?: Check;
     }[];

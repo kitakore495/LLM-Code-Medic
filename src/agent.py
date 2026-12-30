@@ -10,6 +10,27 @@ def ranges(blocks):
     return [f"{b['path']}:{b['start']}-{b['end']}" for b in blocks]
 
 
+def additional_ranges(previous, current):
+    """Subtract the first sent ranges from the current quote, in original coordinates."""
+    covered = {}
+    for block in previous:
+        covered.setdefault(block["path"], []).append((block["start"], block["end"]))
+    for spans in covered.values():
+        spans.sort()
+    result = []
+    for block in current:
+        path, start, end = block["path"], block["start"], block["end"]
+        for left, right in covered.get(path, ()):
+            if left > end or start > end:
+                break
+            if start < left:
+                result.append(f"{path}:{start}-{left - 1}")
+            start = max(start, right + 1)
+        if start <= end:
+            result.append(f"{path}:{start}-{end}")
+    return result
+
+
 def contains(blocks, path, line):
     return any(b["path"] == path and b["start"] <= line <= b["end"] for b in blocks)
 
@@ -32,6 +53,26 @@ def pinned(files, edits):
         text = "".join(files[path].splitlines(keepends=True)[start - 1 : end])
         result.append({"path": path, "start": start, "end": end, "text": text, "editable": True})
     return result
+
+
+def references_candidate(files, previous, edits):
+    """Explain a rejection without interpreting edits against a failed snapshot."""
+    if not isinstance(edits, list) or len(edits) > 12:
+        return False
+    for edit in edits:
+        if not isinstance(edit, dict):
+            continue
+        path, old = edit.get("path"), edit.get("old")
+        if not isinstance(path, str) or not isinstance(old, str) or path not in previous:
+            continue
+        old = old.replace("\r\n", "\n")
+        if (
+            old.strip()
+            and old not in files[path].replace("\r\n", "\n")
+            and old in previous[path].replace("\r\n", "\n")
+        ):
+            return True
+    return False
 
 
 def unchanged_answer(files, blocks, edits):
