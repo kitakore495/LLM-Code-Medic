@@ -8,6 +8,7 @@ from uuid import uuid4
 from .agent import additional_ranges, decide, ranges, references_candidate, unchanged_answer
 from .assertion_progress import compare as compare_assertions
 from .budget import actual_total, estimate, meter, reconcile
+from .fusion import fuse
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
 from .packing import covers, pack
@@ -59,6 +60,22 @@ def locate(
         "evidence": evidence,
         "code_chars": sum(len(b["text"]) for b in blocks),
     }, blocks
+
+
+def retrieval_streams(files, description, trace, focus, cap):
+    """Same workspace and character ceiling for each local view."""
+    streams = {}
+    for name, text, hops in (
+        ("joint", description + "\n" + trace, 2),
+        ("description", description, 0),
+        ("trace", trace, 2),
+    ):
+        if name != "joint" and not text.strip():
+            continue
+        streams[name] = locate(
+            files, text, "symptom", focus, cap, exact=True, graph_hops=hops, strategy="full"
+        )
+    return streams
 
 
 def diagnose(root: Path, error: str, variant="focused", focus="", budget=DEFAULT_BUDGET):
@@ -275,6 +292,7 @@ def repair(
     correct_noop=False,
     normalize_undo=False,
     retry_progress=False,
+    fusion=False,
     generator=None,
     policy=None,
 ):
@@ -293,6 +311,8 @@ def repair(
         if progress:
             progress({"stage": stage, "round": number})
 
+    if fusion and not agent:
+        raise ValueError("融合检索需要 Agent")
     if retry_progress and not agent:
         raise ValueError("断言距离仅适用于 Agent")
     if normalize_undo and not agent:
@@ -336,6 +356,10 @@ def repair(
     failure = error[:1500] + "\n" + before["trace"]
 
     def initial(cap):
+        if fusion:
+            return fuse(
+                files, retrieval_streams(files, error[:1500], before["trace"], focus, cap), cap
+            )
         if agent:
             return locate(
                 files, failure, "symptom", focus, cap, exact=True, graph_hops=2, strategy="full"

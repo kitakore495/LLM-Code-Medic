@@ -65,6 +65,11 @@ def main():
         "--agent", action="store_true", help="Adapt repair context to test evidence"
     )
     parser.add_argument(
+        "--fusion",
+        action="store_true",
+        help="Fuse Agent description and trace candidates locally",
+    )
+    parser.add_argument(
         "--retry-progress",
         action="store_true",
         help="Retry once when a single literal equality gets closer (experimental Agent option)",
@@ -97,6 +102,8 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.fusion and not args.agent:
+            raise ValueError("--fusion 需要 --agent")
         if args.retry_progress and not args.agent:
             raise ValueError("--retry-progress 需要 --agent")
         if args.normalize_undo and not args.agent:
@@ -171,6 +178,7 @@ def main():
                 correct_noop=args.correct_noop,
                 normalize_undo=args.normalize_undo,
                 retry_progress=args.retry_progress,
+                fusion=args.fusion,
                 repeat=args.repeat,
                 combine=args.combine,
                 progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))
@@ -183,6 +191,7 @@ def main():
         if args.preview and data.get("attempts") and data["attempts"][0].get("estimate"):
             data = {
                 "status": "PREVIEW",
+                **({"fusion": data["fusion"]} if "fusion" in data else {}),
                 "estimate": data["attempts"][0]["estimate"],
                 **({"reason": data["reason"]} if data["status"] == "BUDGET" else {}),
             }
