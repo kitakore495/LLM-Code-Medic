@@ -65,6 +65,11 @@ def main():
         "--agent", action="store_true", help="Adapt repair context to test evidence"
     )
     parser.add_argument(
+        "--normalize-undo",
+        action="store_true",
+        help="Allow a proven inverse of one first-round Agent edit before retesting",
+    )
+    parser.add_argument(
         "--correct-noop",
         action="store_true",
         help="Use a remaining Agent attempt to correct an unchanged edit",
@@ -87,6 +92,8 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.normalize_undo and not args.agent:
+            raise ValueError("--normalize-undo 需要 --agent")
         if args.correct_noop and not args.agent:
             raise ValueError("--correct-noop 需要 --agent")
         if args.agent and args.action != "repair":
@@ -155,6 +162,7 @@ def main():
                 attempts=args.attempts or (2 if args.agent else 1),
                 agent=args.agent,
                 correct_noop=args.correct_noop,
+                normalize_undo=args.normalize_undo,
                 repeat=args.repeat,
                 combine=args.combine,
                 progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))

@@ -213,6 +213,29 @@ def checked_candidate(files, blocks, answer):
     return candidate, change
 
 
+def normalize_revert(files, blocks, first, previous, edits):
+    """Prove cancellation by two independent applications. Never execute the scratch result."""
+    if len(first) != 1 or not isinstance(edits, list) or not 2 <= len(edits) <= 12:
+        return None
+    seed = first[0]
+    path = seed["path"]
+    if path not in previous or not covers([b for b in blocks if b["editable"]], seed):
+        return None
+    inverse = {"path": path, "old": seed["new"], "new": seed["old"]}
+    if edits.count(inverse) != 1 or not references_candidate(files, previous, [inverse]):
+        return None
+    reduced = {"edits": [e for e in edits if e != inverse]}
+    try:
+        candidate, change = checked_candidate(files, blocks, reduced)
+        allowed = {b["path"] for b in blocks if b["editable"]}
+        scratch = apply_edits({**files, **previous}, allowed, edits)
+    except ValueError:
+        return None
+    if scratch != candidate:
+        return None
+    return reduced, candidate, change
+
+
 def complementary(first, second):
     """Both patches were checked against one immutable baseline."""
     if set(first["edited"]) & set(second["edited"]):
@@ -249,6 +272,7 @@ def repair(
     usage_history=None,
     agent=False,
     correct_noop=False,
+    normalize_undo=False,
     generator=None,
     policy=None,
 ):
@@ -267,6 +291,8 @@ def repair(
         if progress:
             progress({"stage": stage, "round": number})
 
+    if normalize_undo and not agent:
+        raise ValueError("撤销归一化仅适用于 Agent")
     if correct_noop and not agent:
         raise ValueError("纠正无变化编辑仅适用于 Agent")
     if agent and (combine or variant != "focused"):
@@ -465,8 +491,15 @@ def repair(
             attempt["code_chars"] = info["code_chars"]
         if not isinstance(answer, dict) or not answer.get("edits"):
             return stop("NEEDS_INPUT", "缺少可用修复依据")
+        normalized = None
+        if normalize_undo and number == 2 and history:
+            normalized = normalize_revert(files, blocks, history[0], first_changes, answer["edits"])
         try:
-            candidate, change = checked_candidate(files, blocks, answer)
+            if normalized is None:
+                candidate, change = checked_candidate(files, blocks, answer)
+            else:
+                answer, candidate, change = normalized
+                attempt["normalized_revert"] = True
         except ValueError as exc:
             attempt["rejection"] = exc.code if isinstance(exc, EditError) else "patch"
             if correct_noop and number < limit and unchanged_answer(files, blocks, answer["edits"]):

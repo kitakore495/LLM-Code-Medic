@@ -108,7 +108,7 @@ def fingerprint(payload):
     return digest(serialize({k: v for k, v in message.items() if k != "files"}))
 
 
-def attempt(root, task, cap, mode, responses, control=None):
+def attempt(root, task, cap, mode, responses, control=None, *, normalize_undo=False):
     query, first, hidden, names = task
     files = snapshot(root)
     row = {
@@ -153,6 +153,7 @@ def attempt(root, task, cap, mode, responses, control=None):
         attempts=2,
         trusted=True,
         budget=cap,
+        normalize_undo=normalize_undo,
         policy=fixed if mode == "fixed" else decide,
         generator=generate,
         approve=approve,
@@ -167,6 +168,8 @@ def attempt(root, task, cap, mode, responses, control=None):
     )
     if len(attempts) == 2:
         second = attempts[1]
+        if second.get("normalized_revert"):
+            row["normalized_revert"] = True
         row.update(
             tokens=actual_total(second),
             served=second.get("served"),

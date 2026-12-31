@@ -1,0 +1,104 @@
+[
+  {
+    "case": "insert",
+    "requested": true,
+    "strict": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "normalized": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "converted": false
+  },
+  {
+    "case": "delete",
+    "requested": true,
+    "strict": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "normalized": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "converted": false
+  },
+  {
+    "case": "cross",
+    "requested": true,
+    "strict": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "normalized": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "converted": false
+  },
+  {
+    "case": "stall",
+    "requested": false,
+    "strict": {
+      "status": "REJECTED",
+      "rejection": null,
+      "tested": null,
+      "accepted": null
+    },
+    "normalized": {
+      "status": "REJECTED",
+      "rejection": null,
+      "tested": null,
+      "accepted": null
+    },
+    "converted": false
+  },
+  {
+    "case": "counts",
+    "requested": true,
+    "strict": {
+      "status": "REJECTED",
+      "rejection": "candidate_base",
+      "tested": false,
+      "accepted": null
+    },
+    "normalized": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "converted": true
+  },
+  {
+    "case": "bounds",
+    "requested": true,
+    "strict": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "normalized": {
+      "status": "VERIFIED",
+      "rejection": null,
+      "tested": true,
+      "accepted": true
+    },
+    "converted": false
+  }
+]
