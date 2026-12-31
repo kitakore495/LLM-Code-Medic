@@ -1,0 +1,1232 @@
+{
+  "fraction": {
+    "overlap": null,
+    "changed": null,
+    "status": "REJECTED",
+    "accepted": null,
+    "rejection": "protocol",
+    "tested": false,
+    "observed": {
+      "compact": {
+        "covered": 4,
+        "required": 4,
+        "fit": true,
+        "reason": null
+      },
+      "whole": {
+        "covered": 67,
+        "required": 67,
+        "fit": true,
+        "reason": null
+      },
+      "chars": 5993
+    },
+    "sweep": {
+      "base-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 67,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1500
+      },
+      "exact-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 67,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1500
+      },
+      "entry-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 67,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1500
+      },
+      "full-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 67,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1500
+      },
+      "base-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 17,
+          "required": 67,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 3000
+      },
+      "exact-3000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 67,
+          "required": 67,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 2996
+      },
+      "entry-3000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 67,
+          "required": 67,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 2996
+      },
+      "full-3000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 67,
+          "required": 67,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 2996
+      },
+      "base-6000": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 20,
+          "required": 67,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 6000
+      },
+      "exact-6000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 67,
+          "required": 67,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 6000
+      },
+      "entry-6000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 67,
+          "required": 67,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 6000
+      },
+      "full-6000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 67,
+          "required": 67,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5993
+      }
+    }
+  },
+  "metric": {
+    "overlap": true,
+    "changed": false,
+    "status": "REJECTED",
+    "accepted": null,
+    "rejection": null,
+    "tested": true,
+    "observed": {
+      "compact": {
+        "covered": 2,
+        "required": 2,
+        "fit": true,
+        "reason": null
+      },
+      "whole": {
+        "covered": 66,
+        "required": 66,
+        "fit": true,
+        "reason": null
+      },
+      "chars": 6000
+    },
+    "sweep": {
+      "base-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 66,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1495
+      },
+      "exact-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 66,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1495
+      },
+      "entry-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 66,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1495
+      },
+      "full-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 66,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1495
+      },
+      "base-3000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 26,
+          "required": 66,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 2998
+      },
+      "exact-3000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 66,
+          "required": 66,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 2979
+      },
+      "entry-3000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 66,
+          "required": 66,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 2979
+      },
+      "full-3000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 66,
+          "required": 66,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 2979
+      },
+      "base-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 24,
+          "required": 66,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 6000
+      },
+      "exact-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 66,
+          "required": 66,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5998
+      },
+      "entry-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 66,
+          "required": 66,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5998
+      },
+      "full-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 66,
+          "required": 66,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 6000
+      }
+    }
+  },
+  "intword": {
+    "overlap": true,
+    "changed": false,
+    "status": "REJECTED",
+    "accepted": null,
+    "rejection": null,
+    "tested": true,
+    "observed": {
+      "compact": {
+        "covered": 2,
+        "required": 2,
+        "fit": true,
+        "reason": null
+      },
+      "whole": {
+        "covered": 72,
+        "required": 72,
+        "fit": true,
+        "reason": null
+      },
+      "chars": 5999
+    },
+    "sweep": {
+      "base-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 7,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1492
+      },
+      "exact-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1496
+      },
+      "entry-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1496
+      },
+      "full-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 9,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1496
+      },
+      "base-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 18,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 2999
+      },
+      "exact-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 18,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 2999
+      },
+      "entry-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 18,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 2999
+      },
+      "full-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 18,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 2999
+      },
+      "base-6000": {
+        "compact": {
+          "covered": 0,
+          "required": 2,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 20,
+          "required": 72,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 6000
+      },
+      "exact-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 72,
+          "required": 72,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5997
+      },
+      "entry-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 72,
+          "required": 72,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5997
+      },
+      "full-6000": {
+        "compact": {
+          "covered": 2,
+          "required": 2,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 72,
+          "required": 72,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5999
+      }
+    }
+  },
+  "replace": {
+    "overlap": true,
+    "changed": true,
+    "status": "VERIFIED",
+    "accepted": true,
+    "rejection": null,
+    "tested": true,
+    "observed": {
+      "compact": {
+        "covered": 1,
+        "required": 1,
+        "fit": true,
+        "reason": null
+      },
+      "whole": {
+        "covered": 25,
+        "required": 25,
+        "fit": true,
+        "reason": null
+      },
+      "chars": 6000
+    },
+    "sweep": {
+      "base-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 1,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 25,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1496
+      },
+      "exact-1500": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 1474
+      },
+      "entry-1500": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 1474
+      },
+      "full-1500": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 1474
+      },
+      "base-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 1,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 25,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 3000
+      },
+      "exact-3000": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "entry-3000": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "full-3000": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "base-6000": {
+        "compact": {
+          "covered": 0,
+          "required": 1,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 8,
+          "required": 25,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 6000
+      },
+      "exact-6000": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 6000
+      },
+      "entry-6000": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 6000
+      },
+      "full-6000": {
+        "compact": {
+          "covered": 1,
+          "required": 1,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 25,
+          "required": 25,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 6000
+      }
+    }
+  },
+  "build": {
+    "overlap": true,
+    "changed": false,
+    "status": "REJECTED",
+    "accepted": null,
+    "rejection": null,
+    "tested": true,
+    "observed": {
+      "compact": {
+        "covered": 12,
+        "required": 12,
+        "fit": true,
+        "reason": null
+      },
+      "whole": {
+        "covered": 38,
+        "required": 38,
+        "fit": true,
+        "reason": null
+      },
+      "chars": 5994
+    },
+    "sweep": {
+      "base-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 12,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 38,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1491
+      },
+      "exact-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 12,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 38,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1491
+      },
+      "entry-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 12,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 38,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1491
+      },
+      "full-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 12,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 38,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1491
+      },
+      "base-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 12,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 6,
+          "required": 38,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 3000
+      },
+      "exact-3000": {
+        "compact": {
+          "covered": 12,
+          "required": 12,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 38,
+          "required": 38,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "entry-3000": {
+        "compact": {
+          "covered": 12,
+          "required": 12,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 38,
+          "required": 38,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "full-3000": {
+        "compact": {
+          "covered": 12,
+          "required": 12,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 38,
+          "required": 38,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "base-6000": {
+        "compact": {
+          "covered": 0,
+          "required": 12,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 11,
+          "required": 38,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 6000
+      },
+      "exact-6000": {
+        "compact": {
+          "covered": 12,
+          "required": 12,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 38,
+          "required": 38,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5994
+      },
+      "entry-6000": {
+        "compact": {
+          "covered": 12,
+          "required": 12,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 38,
+          "required": 38,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5994
+      },
+      "full-6000": {
+        "compact": {
+          "covered": 12,
+          "required": 12,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 38,
+          "required": 38,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5994
+      }
+    }
+  },
+  "legacy": {
+    "overlap": true,
+    "changed": false,
+    "status": "REJECTED",
+    "accepted": null,
+    "rejection": null,
+    "tested": true,
+    "observed": {
+      "compact": {
+        "covered": 4,
+        "required": 4,
+        "fit": true,
+        "reason": null
+      },
+      "whole": {
+        "covered": 43,
+        "required": 43,
+        "fit": true,
+        "reason": null
+      },
+      "chars": 5993
+    },
+    "sweep": {
+      "base-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 43,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1489
+      },
+      "exact-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 43,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1489
+      },
+      "entry-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 43,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1489
+      },
+      "full-1500": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 12,
+          "required": 43,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 1489
+      },
+      "base-3000": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 7,
+          "required": 43,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 2996
+      },
+      "exact-3000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 43,
+          "required": 43,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "entry-3000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 43,
+          "required": 43,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "full-3000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 43,
+          "required": 43,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 3000
+      },
+      "base-6000": {
+        "compact": {
+          "covered": 0,
+          "required": 4,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "whole": {
+          "covered": 8,
+          "required": 43,
+          "fit": false,
+          "reason": "line_scope"
+        },
+        "chars": 6000
+      },
+      "exact-6000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 43,
+          "required": 43,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5990
+      },
+      "entry-6000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 43,
+          "required": 43,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5990
+      },
+      "full-6000": {
+        "compact": {
+          "covered": 4,
+          "required": 4,
+          "fit": true,
+          "reason": null
+        },
+        "whole": {
+          "covered": 43,
+          "required": 43,
+          "fit": true,
+          "reason": null
+        },
+        "chars": 5993
+      }
+    }
+  }
+}
