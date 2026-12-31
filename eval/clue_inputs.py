@@ -32,10 +32,10 @@ def inputs(case, trace):
     identifier, rest = case.query.split(" ", 1)
     if identifier.split(".")[-1] != target:
         raise ValueError("Expected one leading identifier")
-    pattern = re.compile(r"\b" + re.escape(target) + r"\b", re.I)
+    pattern = re.compile(r"\b" + re.escape(target) + r"\b", re.IGNORECASE)
     if pattern.search(rest) or pattern.search(SYMPTOMS[case.name]):
         raise ValueError("Unexpected target name in a blind query")
-    trace = re.sub(r" in \d+(?:\.\d+)?s(?=\s*$)", " in <time>", trace)
+    trace = re.sub(r" in \d+(?:\.\d+)?s(?=\s*$)", " in 0.00s", trace)
     masked, count = pattern.subn(" ", trace)
     data = {}
     for suffix, evidence in (("trace", trace), ("mask", masked), ("only", "")):
