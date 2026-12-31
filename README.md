@@ -1,4 +1,4 @@
-# LLM Code Medic · v10.2
+# LLM Code Medic · v10.3
 
 在 VS Code 里从一条失败的 Python 测试出发，定位相关代码、验证跨文件补丁，再决定是否写入编辑器。可选用 DeepSeek 或 Gemini。只读定位和离线示例不需要密钥。
 
@@ -12,7 +12,7 @@
 .\setup.ps1
 ~~~
 
-脚本在当前目录创建或使用 .venv，安装锁定的依赖，执行离线示例，安装同目录下的 llm-code-medic-10.2.0.vsix，再绑定当前用户的 Python 引擎。下载依赖需要网络。自检不成功时不会切换引擎。安装后重新加载 VS Code 窗口。使用 .\setup.ps1 -CheckOnly 可复查现有环境，不安装、不绑定。
+脚本在当前目录创建或使用 .venv，安装锁定的依赖，执行离线示例，安装同目录下的 llm-code-medic-10.3.0.vsix，再绑定当前用户的 Python 引擎。下载依赖需要网络。自检不成功时不会切换引擎。安装后重新加载 VS Code 窗口。使用 .\setup.ps1 -CheckOnly 可复查现有环境，不安装、不绑定。
 
 **从 GitHub 源码安装**时，仓库不包含 VSIX。可以只用下方 CLI，或使用 Node.js 22 和 npm 在项目根目录构建扩展后安装。
 
@@ -20,7 +20,7 @@
 npm.cmd ci --prefix extension --ignore-scripts
 npm.cmd run compile --prefix extension
 Push-Location extension
-npm.cmd exec --yes --package=@vscode/vsce -- vsce package --no-dependencies --out ../llm-code-medic-10.2.0.vsix
+npm.cmd exec --yes --package=@vscode/vsce -- vsce package --no-dependencies --out ../llm-code-medic-10.3.0.vsix
 Pop-Location
 .\setup.ps1
 ~~~
@@ -58,6 +58,8 @@ python -m venv .venv
 修复命令输出 JSON，不写回项目。在线 CLI 直接请求供应商时没有扩展的逐轮弹窗，建议先用 --preview 核对预估。自检会执行随包提供的示例测试，预期两轮、两个文件、四项测试通过，原始示例保持不变。
 
 命令行实验选项 [--normalize-undo](docs/REVERT.md) 适用于两轮 Agent。第二轮明确撤销首轮唯一编辑时，引擎可以检查剩余修改是否与完整回答产生相同文件，再决定是否运行测试。默认关闭。
+
+[v10.3 断言距离实验](docs/PROGRESS.md)提供可选的 Agent 重试规则和离线正反例。默认关闭。
 
 [v10.2 新项目对照](docs/TRANSFER.md)记录了四种修复策略在六个历史缺陷上的表现。运行 `python -m eval.transfer_summary` 即可离线重算统计。
 

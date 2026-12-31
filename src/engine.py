@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .agent import additional_ranges, decide, ranges, references_candidate, unchanged_answer
+from .assertion_progress import compare as compare_assertions
 from .budget import actual_total, estimate, meter, reconcile
 from .index import DEFAULT_BUDGET, MAX_BUDGET, RepositoryIndex
 from .models import DEFAULTS, InvalidAnswer, generate
@@ -273,6 +274,7 @@ def repair(
     agent=False,
     correct_noop=False,
     normalize_undo=False,
+    retry_progress=False,
     generator=None,
     policy=None,
 ):
@@ -291,6 +293,8 @@ def repair(
         if progress:
             progress({"stage": stage, "round": number})
 
+    if retry_progress and not agent:
+        raise ValueError("断言距离仅适用于 Agent")
     if normalize_undo and not agent:
         raise ValueError("撤销归一化仅适用于 Agent")
     if correct_noop and not agent:
@@ -305,7 +309,8 @@ def repair(
         limit = min(limit, len(answers))
     emit("baseline")
     files = snapshot(root)
-    before = run_tests(files)
+    initial_distances = {}
+    before = run_tests(files, distances=initial_distances) if retry_progress else run_tests(files)
     result = {
         "run_id": uuid4().hex,
         "variant": variant,
@@ -538,7 +543,12 @@ def repair(
             return stop("REJECTED", "候选内容重复，已跳过执行")
         seen.add(signature)
         emit("verify", number)
-        after = run_tests(candidate)
+        distances = {}
+        after = (
+            run_tests(candidate, distances=distances)
+            if retry_progress and number == 1
+            else run_tests(candidate)
+        )
         attempt["check"] = after
         state = verdict(before, after)
         attempt["status"] = state
@@ -575,6 +585,15 @@ def repair(
                 locate,
                 before["trace"],
             )
+            if retry_progress:
+                signal = compare_assertions(initial_distances, distances, delta)
+                attempt["assertion_progress"] = signal
+                if signal and signal["closer"] and decision["action"] == "stop" and policy is None:
+                    decision = {
+                        **decision,
+                        "action": "retry",
+                        "reason": "同一断言误差缩小，在原范围重试一次",
+                    }
             result["decisions"].append(decision)
             emit(decision["action"], number)
             if decision["action"] == "stop":

@@ -65,6 +65,11 @@ def main():
         "--agent", action="store_true", help="Adapt repair context to test evidence"
     )
     parser.add_argument(
+        "--retry-progress",
+        action="store_true",
+        help="Retry once when a single literal equality gets closer (experimental Agent option)",
+    )
+    parser.add_argument(
         "--normalize-undo",
         action="store_true",
         help="Allow a proven inverse of one first-round Agent edit before retesting",
@@ -92,6 +97,8 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.retry_progress and not args.agent:
+            raise ValueError("--retry-progress 需要 --agent")
         if args.normalize_undo and not args.agent:
             raise ValueError("--normalize-undo 需要 --agent")
         if args.correct_noop and not args.agent:
@@ -163,6 +170,7 @@ def main():
                 agent=args.agent,
                 correct_noop=args.correct_noop,
                 normalize_undo=args.normalize_undo,
+                retry_progress=args.retry_progress,
                 repeat=args.repeat,
                 combine=args.combine,
                 progress=(lambda event: print(json.dumps(event), file=sys.stderr, flush=True))

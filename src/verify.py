@@ -15,7 +15,7 @@ def snapshot_id(files):
     return sha256(repr(sorted(files.items())).encode()).hexdigest()
 
 
-def run_tests(files, timeout=30, *, test_file=None, evidence=False):
+def run_tests(files, timeout=30, *, test_file=None, evidence=False, distances=None):
     with tempfile.TemporaryDirectory(prefix="medic-") as tmp:
         base = Path(tmp)
         root = base / "repo"
@@ -88,6 +88,12 @@ def run_tests(files, timeout=30, *, test_file=None, evidence=False):
                     "passed",
                 )
                 result["cases"][key] = status
+                if distances is not None and status == "failure":
+                    from .assertion_progress import measure
+
+                    observation = measure(files, case.find("failure"))
+                    if observation:
+                        distances[key] = observation
                 if evidence:
                     props = {
                         p.get("name"): p.get("value") for p in case.findall("properties/property")
