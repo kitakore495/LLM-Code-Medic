@@ -82,7 +82,18 @@ class Responses:
         raise ValueError("候选尚未审核" if pending.exists() else "缺少已审核响应")
 
 
-def evaluate(case, files, root, mode, provider, responses, correct_noop=False):
+def evaluate(
+    case,
+    files,
+    root,
+    mode,
+    provider,
+    responses,
+    correct_noop=False,
+    *,
+    normalize_undo=False,
+    agent_single=False,
+):
     responses.requests.clear()
     result = repair(
         root,
@@ -92,7 +103,8 @@ def evaluate(case, files, root, mode, provider, responses, correct_noop=False):
         attempts=1 if mode == "single" else 2,
         budget=CAP,
         token_budget=TOKENS,
-        agent=mode in ("frozen", "agent"),
+        agent=mode in ("frozen", "agent") or agent_single,
+        normalize_undo=normalize_undo,
         policy=freeze if mode == "frozen" else None,
         generator=responses,
         correct_noop=correct_noop and mode == "agent",
@@ -111,6 +123,8 @@ def evaluate(case, files, root, mode, provider, responses, correct_noop=False):
         "actions": [d["action"] for d in result.get("decisions", [])],
         "accepted": None,
     }
+    if normalize_undo or agent_single:
+        row["converted"] = any(a.get("normalized_revert") for a in attempts)
     if result["status"] == "VERIFIED":
         candidate = {**files, **{c["path"]: c["text"] for c in result["changes"]}}
         check = case.accept(candidate)
