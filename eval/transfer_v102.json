@@ -1,0 +1,600 @@
+{
+  "fraction": {
+    "single": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": false,
+          "rejection": "protocol",
+          "delta": null
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2902,
+      "actions": [
+        "locate"
+      ],
+      "rejection": "protocol",
+      "converted": false
+    },
+    "frozen": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": false,
+          "rejection": "protocol",
+          "delta": null
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2902,
+      "actions": [
+        "locate"
+      ],
+      "rejection": "protocol",
+      "converted": false
+    },
+    "agent": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": false,
+          "rejection": "protocol",
+          "delta": null
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2902,
+      "actions": [
+        "locate"
+      ],
+      "rejection": "protocol",
+      "converted": false
+    },
+    "normalized": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": false,
+          "rejection": "protocol",
+          "delta": null
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2902,
+      "actions": [
+        "locate"
+      ],
+      "rejection": "protocol",
+      "converted": false
+    },
+    "same_requests": true
+  },
+  "metric": {
+    "single": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2669,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "frozen": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        },
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 2,
+      "tokens": 5796,
+      "actions": [
+        "locate",
+        "freeze"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "agent": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2669,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "normalized": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2669,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "same_requests": false
+  },
+  "intword": {
+    "single": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2642,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "frozen": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        },
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 2,
+      "tokens": 5675,
+      "actions": [
+        "locate",
+        "freeze"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "agent": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2642,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "normalized": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2642,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "same_requests": false
+  },
+  "replace": {
+    "single": {
+      "status": "VERIFIED",
+      "accepted": true,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 1,
+            "remaining": 0,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2801,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "frozen": {
+      "status": "VERIFIED",
+      "accepted": true,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 1,
+            "remaining": 0,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2801,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "agent": {
+      "status": "VERIFIED",
+      "accepted": true,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 1,
+            "remaining": 0,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2801,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "normalized": {
+      "status": "VERIFIED",
+      "accepted": true,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 1,
+            "remaining": 0,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2801,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "same_requests": true
+  },
+  "build": {
+    "single": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2695,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "frozen": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        },
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 2,
+      "tokens": 6035,
+      "actions": [
+        "locate",
+        "freeze"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "agent": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2695,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "normalized": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2695,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "same_requests": false
+  },
+  "legacy": {
+    "single": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2406,
+      "actions": [
+        "locate"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "frozen": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        },
+        {
+          "tested": false,
+          "rejection": "duplicate",
+          "delta": null
+        }
+      ],
+      "failed_checks": [],
+      "requests": 2,
+      "tokens": 5292,
+      "actions": [
+        "locate",
+        "freeze"
+      ],
+      "rejection": "duplicate",
+      "converted": false
+    },
+    "agent": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2406,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "normalized": {
+      "status": "REJECTED",
+      "accepted": null,
+      "rounds": [
+        {
+          "tested": true,
+          "rejection": null,
+          "delta": {
+            "fixed": 0,
+            "remaining": 1,
+            "regressions": 0
+          }
+        }
+      ],
+      "failed_checks": [],
+      "requests": 1,
+      "tokens": 2406,
+      "actions": [
+        "locate",
+        "stop"
+      ],
+      "rejection": null,
+      "converted": false
+    },
+    "same_requests": false
+  }
+}

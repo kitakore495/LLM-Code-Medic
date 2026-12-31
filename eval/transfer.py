@@ -42,6 +42,8 @@ def public_result(rows):
         result[mode] = {
             "status": row["status"],
             "accepted": row["accepted"],
+            "rounds": row["rounds"],
+            "failed_checks": row.get("failed", []),
             "requests": len(row["requests"]),
             "tokens": sum(row["tokens"]),
             "actions": row["actions"],
@@ -74,6 +76,7 @@ def run(directory, collect=False):
                     cache,
                     normalize_undo=mode == "normalized",
                     agent_single=mode == "single",
+                    trace_rounds=True,
                 )
                 rows[mode] = row
                 if collect and row["status"] == "ERROR":
@@ -86,6 +89,25 @@ def run(directory, collect=False):
         print(f"Collected {cache.calls} new calls, {cache.charged} reported tokens")
         return None
     return report
+
+
+def summarize(report):
+    if set(report) != {c.name for c in CASES}:
+        raise ValueError("Missing or unexpected task")
+    totals = {}
+    for mode in MODES:
+        group = [item[mode] for item in report.values()]
+        totals[mode] = {
+            "tasks": len(group),
+            "visible": sum(r["status"] == "VERIFIED" for r in group),
+            "accepted": sum(r["accepted"] is True for r in group),
+            "not_evaluated": sum(r["accepted"] is None for r in group),
+            "second_requested": sum(r["requests"] == 2 for r in group),
+            "second_tested": sum(len(r["rounds"]) == 2 and r["rounds"][1]["tested"] for r in group),
+            "conversions": sum(r["converted"] for r in group),
+            "tokens": sum(r["tokens"] for r in group),
+        }
+    return totals
 
 
 def main():

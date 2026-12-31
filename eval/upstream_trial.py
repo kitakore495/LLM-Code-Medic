@@ -93,6 +93,7 @@ def evaluate(
     *,
     normalize_undo=False,
     agent_single=False,
+    trace_rounds=False,
 ):
     responses.requests.clear()
     result = repair(
@@ -123,6 +124,19 @@ def evaluate(
         "actions": [d["action"] for d in result.get("decisions", [])],
         "accepted": None,
     }
+    if trace_rounds:
+        row["rounds"] = [
+            {
+                "tested": "check" in a,
+                "rejection": a.get("rejection"),
+                "delta": {
+                    key: len(a["delta"][key]) for key in ("fixed", "remaining", "regressions")
+                }
+                if a.get("delta")
+                else None,
+            }
+            for a in attempts
+        ]
     if normalize_undo or agent_single:
         row["converted"] = any(a.get("normalized_revert") for a in attempts)
     if result["status"] == "VERIFIED":
