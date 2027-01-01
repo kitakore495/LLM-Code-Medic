@@ -14,7 +14,7 @@
 
 使用完整 Windows 发行包可直接在根目录执行 .\setup.ps1。源码安装见下文。
 
-安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v10.6 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
+安装包提供 VS Code 界面，完整功能依赖同版本的本地 Python 引擎。请从可信来源获取 v10.7 源码，在源码根目录执行以下命令。Windows 推荐 Python 3.13。已有可用的 .venv 时可跳过前两条。
 
 ~~~powershell
 python -m venv .venv
@@ -22,7 +22,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m src.doctor --self-test --bind
 ~~~
 
-在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-10.6.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
+在 VS Code 的扩展菜单选择「从 VSIX 安装」，选中 llm-code-medic-10.7.0.vsix，重新加载窗口。打开本地 Python 项目，进入 Code Medic 侧栏，点击「自检」。运行命令「Code Medic: 检查引擎与模型配置」可以同时查看两个服务的状态。自检不联网。未配置密钥时仍可用本地补全、检索、诊断和示例回放。
 
 绑定命令将版本和引擎绝对路径写入当前用户主目录的 .llm-code-medic/engine.json，不保存密钥。只绑定你信任的引擎，安装版会执行该目录下的 Python。移动引擎后请重新绑定并重载窗口。删除该文件可以解除绑定。不要把要分析的目标项目当作引擎。
 
@@ -30,27 +30,27 @@ python -m venv .venv
 
 ## 为什么有些候选没有测试结果
 
-在「验证并预览修复」中，Code Medic 输出面板会区分编辑未进入测试和补丁运行后失败。若旧文本不唯一，检查同一文件里是否有多个相同的表达式。若超出本轮片段，核对当前文件和给出的行号。模型引用了首轮未通过的候选时，原文件仍未改变。测试通过后仍建议检查缺陷附近的边界输入。[验证结果与局限](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/AUDIT.md)
+在「验证并预览修复」中，Code Medic 输出面板会区分编辑未进入测试和补丁运行后失败。若旧文本不唯一，检查同一文件里是否有多个相同的表达式。若超出本轮片段，核对当前文件和给出的行号。模型引用了首轮未通过的候选时，原文件仍未改变。测试通过后仍建议检查缺陷附近的边界输入。[验证结果与局限](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/AUDIT.md)
 
 ## 第二轮会多发送哪些源码
 
-使用 Agent 两轮修复时，确认框会把本轮范围与首轮实际发送的片段比较，单列新加入的原始行号。按预算缩减后会重新计算。即使没有新增源码行，新的日志和编辑反馈也可能被发送。若第二轮错误地引用了首轮失败候选中的文本，补丁会被拒绝，输出面板会提示应基于原始文件生成完整修改。[实际请求对照](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/SECOND_ROUND.md)
+使用 Agent 两轮修复时，确认框会把本轮范围与首轮实际发送的片段比较，单列新加入的原始行号。按预算缩减后会重新计算。即使没有新增源码行，新的日志和编辑反馈也可能被发送。若第二轮错误地引用了首轮失败候选中的文本，补丁会被拒绝，输出面板会提示应基于原始文件生成完整修改。[实际请求对照](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/SECOND_ROUND.md)
 
 ## 同文件的后续故障
 
 在 Agent 两轮修复中，输出面板会列出未被改写的候选报错行对应的原始行号，例如插入一行后，候选第 25 行对应原版第 24 行。修改过的行不会直接用来重新定位。第二次发送仍需核对代码范围。
 
-可选设置 codeMedic.correctNoop 默认关闭。若首轮只提出一处可定位但新旧相同的编辑，开启后允许用第二轮在原范围内纠正。会再次询问是否发送，可能增加费用。留空、越界和不唯一的编辑不触发纠正。[对照结果](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/DECISION_TRIAL.md)
+可选设置 codeMedic.correctNoop 默认关闭。若首轮只提出一处可定位但新旧相同的编辑，开启后允许用第二轮在原范围内纠正。会再次询问是否发送，可能增加费用。留空、越界和不唯一的编辑不触发纠正。[对照结果](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/DECISION_TRIAL.md)
 
 ## 如何理解验证通过
 
-验证通过只表示当前项目测试已通过。建议再检查与报错相邻的边界，例如输入换成迭代器，或者文件混用不同换行符。我们在真实发行包上观察到可见测试通过、额外输入仍失败的情况。[查看对照和局限](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/UPSTREAM_TRIAL.md)
+验证通过只表示当前项目测试已通过。建议再检查与报错相邻的边界，例如输入换成迭代器，或者文件混用不同换行符。我们在真实发行包上观察到可见测试通过、额外输入仍失败的情况。[查看对照和局限](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/UPSTREAM_TRIAL.md)
 
 ## 根据测试结果继续修复
 
 在可信 Python 项目中将 codeMedic.maxAttempts 设为 2，执行「Code Medic: 验证并预览修复」，输入故障说明，选择 Agent · deepseek 或 Agent · gemini。默认在线上限仍是 1 轮，此时只改变初始定位。使用 checkout 示例时可以选 Agent · replay-feedback 离线走两轮。
 
-Agent 会根据测试结果决定是否继续。第二轮可能选取第一次没发送过的代码，请逐轮核对确认框中的文件、行号和估算费用。可取消，在 Code Medic 输出面板查看原因。通过后仍需审核差异。若希望即使没有新线索也再试一次，选择普通供应商并允许两轮。Agent 不自动组合补丁。临时目录不隔离系统权限，只对可信代码使用。[规则与对照](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/REPAIR_AGENT.md)
+Agent 会根据测试结果决定是否继续。第二轮可能选取第一次没发送过的代码，请逐轮核对确认框中的文件、行号和估算费用。可取消，在 Code Medic 输出面板查看原因。通过后仍需审核差异。若希望即使没有新线索也再试一次，选择普通供应商并允许两轮。Agent 不自动组合补丁。临时目录不隔离系统权限，只对可信代码使用。[规则与对照](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/REPAIR_AGENT.md)
 
 ## 候选入口
 
@@ -58,11 +58,11 @@ Agent 会根据测试结果决定是否继续。第二轮可能选取第一次�
 
 问题里的明确标识符优先。自动提取的名称单独传给本地引擎。有词法证据时，至少匹配两个不同词干的函数才有机会被推断为入口。若没有词法匹配，可能回退到编辑器线索。没有中英文翻译，中文问题建议附上代码里的名称。长函数仍可能截断。
 
-若自动入口选错，手动在「本地检索词」填入准确函数名或限定名，按 Enter 重查。关闭 codeMedic.inferEntry 可恢复 v8.4 的自动线索拼接方式。codeMedic.graphContext 单独控制调用图扩展。[评估结果与失败样本](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/ENTRY_SELECTION.md)
+若自动入口选错，手动在「本地检索词」填入准确函数名或限定名，按 Enter 重查。关闭 codeMedic.inferEntry 可恢复 v8.4 的自动线索拼接方式。codeMedic.graphContext 单独控制调用图扩展。[评估结果与失败样本](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/ENTRY_SELECTION.md)
 
 ## 调用图检索
 
-如果当前打开的文件与问题无关，建议在本地检索词中直接填写已知的入口函数名，这会覆盖自动提取的编辑器线索。若结果集中出现无关函数，请重新选择入口。仅增加预算未必有效。[外部测试与使用边界](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/EXTERNAL_RETRIEVAL.md)
+如果当前打开的文件与问题无关，建议在本地检索词中直接填写已知的入口函数名，这会覆盖自动提取的编辑器线索。若结果集中出现无关函数，请重新选择入口。仅增加预算未必有效。[外部测试与使用边界](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/EXTERNAL_RETRIEVAL.md)
 
 在 examples/feature 的独立副本中，选择「本地定位」，填入检索词 shipping_label 并按 Enter。检查 shop/fees.py 里的 shipping_fee，名称旁会标出「调用图 · 1 跳 · shipping_label 调用 shipping_fee」。点击定位核对定义，或移除无关片段。若只想看原有排序，在设置中关闭 codeMedic.graphContext 后重新检索。
 
@@ -141,7 +141,7 @@ def test_express():
 
 ## 开发模式与示例
 
-直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v10.6)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
+直接从源码调试可按[项目说明](https://github.com/kitakore495/LLM-Code-Medic/tree/v10.7)安装开发依赖，无需绑定。安装版可以直接打开 examples/checkout 或 examples/feature 的独立副本进行演示。
 
 1. 在 VS Code 打开仓库根目录下的 extension 文件夹，按 F5。启动配置会在开发宿主打开 examples/checkout。
 2. 在示例打开 shop/quote.py，命令面板运行 Code Medic: 只读诊断，输入 delivery_fee。展开Code Medic 侧栏里的「修复记录」，点击「定位依据」下的文件跳转到对应行。悬停可查看相对路径、匹配原因和入选片段。再次诊断同一项目时，可在「代码索引」检查重建数。
@@ -303,7 +303,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 
 ## 核对实际用量
 
-每轮生成结束后，Code Medic 输出面板会比对服务报告的总用量和发送前的历史参考。相似样本不足时不计算预测偏差。超出本轮预留与超出整个任务软预算分别显示。达到输出上限时请检查回答是否完整，尤其是没有解析出有效补丁时。即使补丁不可用，也可能已经产生费用。详见[独立验收报告](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/BUDGET_ACCEPTANCE.md)。
+每轮生成结束后，Code Medic 输出面板会比对服务报告的总用量和发送前的历史参考。相似样本不足时不计算预测偏差。超出本轮预留与超出整个任务软预算分别显示。达到输出上限时请检查回答是否完整，尤其是没有解析出有效补丁时。即使补丁不可用，也可能已经产生费用。详见[独立验收报告](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/BUDGET_ACCEPTANCE.md)。
 
 ## 检查行为关系并缩减反例
 
@@ -337,7 +337,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 
 「全部」指本次范围内工具识别出的比较边界和简单开关。测试无法判断、未支持的语法和未选择的位置不能视为通过。变异没有被发现时，应先确认业务是否允许相应输入，再决定补测试还是修改实现。此命令不会自动修复源码。
 
-输出面板按本轮顺序标注检查点编号，便于区分同一行里的多个比较。每批显示从确认检查开始的累计耗时。编号仅对本次快照和检查范围有效。[真实仓库评估与复现](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/REVIEW_TRIAL.md)
+输出面板按本轮顺序标注检查点编号，便于区分同一行里的多个比较。每批显示从确认检查开始的累计耗时。编号仅对本次快照和检查范围有效。[真实仓库评估与复现](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/REVIEW_TRIAL.md)
 
 ## 对照修复前后的测试结果
 
@@ -357,7 +357,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 | 两版均通过 | 这些用例没有区分两个实现。对重构来说可能符合预期 |
 | 涉及跳过 | 至少一侧未执行，不计为两版均通过 |
 
-若暂存版失败或全部跳过，或者出现超时、测试收集失败、用例集合不同、准备或清理失败、两轮状态或失败类型和位置不同、暂存内容过期等情况，将停止给出有效对照。两次稳定不保证排除所有偶发性问题。详情见[真实项目回放](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/REVIEW_TRIAL.md)。
+若暂存版失败或全部跳过，或者出现超时、测试收集失败、用例集合不同、准备或清理失败、两轮状态或失败类型和位置不同、暂存内容过期等情况，将停止给出有效对照。两次稳定不保证排除所有偶发性问题。详情见[真实项目回放](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/REVIEW_TRIAL.md)。
 
 ## 如何解读测试来源
 
@@ -368,7 +368,7 @@ DeepSeek 展示两个时段的范围，不推断节假日或最终结算时段�
 - 定义未改的函数仅在有旧版失败时列出。共享夹具、辅助函数、模块常量、外部参数源都可能改变它的实际行为。无法定位、重复定义或动态生成的用例可能归为来源不明。
 - 只统计实际收集到的用例。一个测试函数用两组参数运行，可能一组两版都通过，另一组仅旧版断言失败。修改参数列表不代表每一组参数都是新加的。
 
-这项结果用于找到需要核对的测试，不测量实现的行覆盖率，也不能证明某条测试独立覆盖了某处修复。详情见[两个项目的实例](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.6/docs/REVIEW_TRIAL.md#v718-定位到具体测试函数)。
+这项结果用于找到需要核对的测试，不测量实现的行覆盖率，也不能证明某条测试独立覆盖了某处修复。详情见[两个项目的实例](https://github.com/kitakore495/LLM-Code-Medic/blob/v10.7/docs/REVIEW_TRIAL.md#v718-定位到具体测试函数)。
 
 ## 提交前审查
 

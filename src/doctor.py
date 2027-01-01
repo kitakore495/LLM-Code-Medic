@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "10.6"
+VERSION = "10.7"
 
 
 def inspect_engine():

@@ -1,0 +1,107 @@
+{
+  "1": {
+    "fusion": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2648,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": false,
+      "failed": [
+        "test_unseen::test_2",
+        "test_unseen::test_3"
+      ]
+    },
+    "joint": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2656,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": false,
+      "failed": [
+        "test_unseen::test_2",
+        "test_unseen::test_3"
+      ]
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 0,
+      "fusion_only_lines": 0,
+      "same_blocks_reordered": true,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  },
+  "2": {
+    "joint": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2594,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "fusion": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2845,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": false,
+      "failed": [
+        "test_unseen::test_2",
+        "test_unseen::test_3"
+      ]
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 0,
+      "fusion_only_lines": 0,
+      "same_blocks_reordered": true,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  },
+  "3": {
+    "fusion": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2622,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "joint": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2752,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 0,
+      "fusion_only_lines": 0,
+      "same_blocks_reordered": true,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  }
+}

@@ -1,0 +1,200 @@
+{
+  "quote": {
+    "joint": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2765,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "REJECTED",
+      "rejection": null,
+      "accepted": null,
+      "failed": []
+    },
+    "fusion": {
+      "chars": 5998,
+      "covered": true,
+      "tokens": 2499,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "REJECTED",
+      "rejection": null,
+      "accepted": null,
+      "failed": []
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 58,
+      "fusion_only_lines": 56,
+      "same_blocks_reordered": false,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  },
+  "url": {
+    "fusion": {
+      "chars": 5991,
+      "covered": false,
+      "tokens": 2710,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": false,
+      "failed": [
+        "test_unseen::test_2"
+      ]
+    },
+    "joint": {
+      "chars": 6000,
+      "covered": false,
+      "tokens": 2759,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": false,
+      "failed": [
+        "test_unseen::test_2"
+      ]
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 51,
+      "fusion_only_lines": 53,
+      "same_blocks_reordered": false,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  },
+  "toc": {
+    "joint": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2622,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": false,
+      "failed": [
+        "test_unseen::test_2"
+      ]
+    },
+    "fusion": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2755,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 0,
+      "fusion_only_lines": 0,
+      "same_blocks_reordered": true,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  },
+  "stream": {
+    "fusion": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2490,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "joint": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2481,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 0,
+      "fusion_only_lines": 0,
+      "same_blocks_reordered": false,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  },
+  "float": {
+    "joint": {
+      "chars": 5996,
+      "covered": true,
+      "tokens": 2602,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "REJECTED",
+      "rejection": null,
+      "accepted": null,
+      "failed": []
+    },
+    "fusion": {
+      "chars": 6000,
+      "covered": true,
+      "tokens": 2849,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "REJECTED",
+      "rejection": null,
+      "accepted": null,
+      "failed": []
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 72,
+      "fusion_only_lines": 61,
+      "same_blocks_reordered": false,
+      "joint_in_other": "ok",
+      "fusion_in_other": "line_scope"
+    }
+  },
+  "types": {
+    "fusion": {
+      "chars": 5997,
+      "covered": true,
+      "tokens": 2754,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "joint": {
+      "chars": 5998,
+      "covered": true,
+      "tokens": 2604,
+      "served": "deepseek-flash",
+      "tested": true,
+      "status": "VERIFIED",
+      "rejection": null,
+      "accepted": true,
+      "failed": []
+    },
+    "shared": false,
+    "scope": {
+      "joint_only_lines": 8,
+      "fusion_only_lines": 12,
+      "same_blocks_reordered": false,
+      "joint_in_other": "ok",
+      "fusion_in_other": "ok"
+    }
+  }
+}

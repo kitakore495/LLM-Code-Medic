@@ -2,7 +2,7 @@
     "name": "llm-code-medic",
     "displayName": "LLM Code Medic",
     "description": "Locate Python failures, verify multi-file repairs and review changes before applying.",
-    "version": "10.6.0",
+    "version": "10.7.0",
     "publisher": "kitakore",
     "icon": "media/icon.png",
     "repository": {
