@@ -1,0 +1,62 @@
+{
+  "main": {
+    "url/fusion": {
+      "probe": "fail",
+      "audit": "fail"
+    },
+    "url/joint": {
+      "probe": "fail",
+      "audit": "fail"
+    },
+    "toc/joint": {
+      "probe": "fail",
+      "audit": "fail"
+    },
+    "toc/fusion": {
+      "probe": "pass",
+      "audit": "pass"
+    },
+    "stream/fusion": {
+      "probe": "pass",
+      "audit": "pass"
+    },
+    "stream/joint": {
+      "probe": "pass",
+      "audit": "pass"
+    },
+    "types/fusion": {
+      "probe": "pass",
+      "audit": "pass"
+    },
+    "types/joint": {
+      "probe": "pass",
+      "audit": "pass"
+    }
+  },
+  "repeat": {
+    "1/fusion": {
+      "probe": "risk",
+      "audit": "risk"
+    },
+    "1/joint": {
+      "probe": "risk",
+      "audit": "risk"
+    },
+    "2/joint": {
+      "probe": "pass",
+      "audit": "pass"
+    },
+    "2/fusion": {
+      "probe": "risk",
+      "audit": "risk"
+    },
+    "3/fusion": {
+      "probe": "pass",
+      "audit": "pass"
+    },
+    "3/joint": {
+      "probe": "pass",
+      "audit": "pass"
+    }
+  }
+}

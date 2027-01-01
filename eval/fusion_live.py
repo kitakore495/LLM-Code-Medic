@@ -60,7 +60,7 @@ def cross_check(files, scopes, answers):
     return result
 
 
-def evaluate(case, files, root, cache, reverse):
+def evaluate(case, files, root, cache, reverse, observe=None):
     rows = {}
     signals = []
     scopes, answers = {}, {}
@@ -114,7 +114,10 @@ def evaluate(case, files, root, cache, reverse):
         if row["tokens"] is None or row["served"] != "deepseek-flash":
             raise ValueError("Missing usage or model mismatch")
         if result["status"] == "VERIFIED":
-            check = case.accept({**files, **{c["path"]: c["text"] for c in result["changes"]}})
+            candidate = {**files, **{c["path"]: c["text"] for c in result["changes"]}}
+            if observe:
+                observe(mode, candidate.copy())
+            check = case.accept(candidate)
             if check.get("error"):
                 raise ValueError("Acceptance failed to run")
             row["accepted"] = passed(check, case)
@@ -171,7 +174,7 @@ def repeat_summary(first, extra):
     return {mode: sum(r[mode]["accepted"] is True for r in pairs) for mode in ("joint", "fusion")}
 
 
-def repeat_toc(directory, collect):
+def repeat_toc(directory, collect, observe=None):
     """Post-hoc sensitivity check on the only discordant task. Three new pairs."""
     case = next(c for c in CASES if c.name == "toc")
     files = qualify(case, directory)
@@ -194,7 +197,11 @@ def repeat_toc(directory, collect):
             cache = Repeat(directory / f"repeat-{n}", collect)
             if collect:
                 cache.root.mkdir(exist_ok=True)
-            pairs[str(n)] = evaluate(case, files, root, cache, n % 2)
+
+            def record(mode, candidate, n=n):
+                observe(n, mode, candidate)
+
+            pairs[str(n)] = evaluate(case, files, root, cache, n % 2, record if observe else None)
             if collect:
                 print("New calls", cache.calls, "tokens", cache.charged)
     return pairs

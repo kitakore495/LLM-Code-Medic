@@ -242,3 +242,4 @@ docs/*.jsonl
 !.env.example
 *.bundle
 /docs/interview/
+/llm-code-medic-*.vsix
